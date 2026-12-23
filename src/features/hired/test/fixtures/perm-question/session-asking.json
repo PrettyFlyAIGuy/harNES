@@ -1,0 +1,15 @@
+{
+ "pid": 1721,
+ "sessionId": "00000000-0000-4000-8000-0000000000aa",
+ "cwd": "/Users/someonehere/harnes-sandbox/work/perm-question",
+ "kind": "bg",
+ "jobId": "eb1666c3",
+ "status": "waiting",
+ "waitingFor": "permission prompt",
+ "version": "2.1.355",
+ "startedAt": 1797922205648,
+ "updatedAt": 1797922207101,
+ "statusUpdatedAt": 1797922207074,
+ "procStart": "Tue Dec 22 06:50:04 2026",
+ "name": "Touch hello.txt command"
+}

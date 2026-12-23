@@ -1,0 +1,63 @@
+{
+ "cleared": [
+  "b00000001",
+  "b00000002"
+ ],
+ "seen": [
+  "b00000003",
+  "b00000004",
+  "b00000005",
+  "b00000006",
+  "b00000007",
+  "b00000008",
+  "b00000009",
+  "b00000010",
+  "b00000011",
+  "b00000012",
+  "b00000013"
+ ],
+ "running": {
+  "pane-1": {
+   "file": "/projects/-p-placeholder-1/sess-1.jsonl",
+   "shells": [
+    {
+     "id": "b00000014",
+     "toolUseId": "toolu_placeholder_b00000014",
+     "description": "[text:33]",
+     "command": "[text:119]",
+     "startedAtOffsetMs": 10284343,
+     "outputFile": "/private/tmp/claude-501/-p-placeholder-1/sess-1/tasks/b00000014.output"
+    }
+   ]
+  },
+  "pane-2": {
+   "file": "/projects/-p-placeholder-2/sess-2.jsonl",
+   "shells": [
+    {
+     "id": "b00000015",
+     "toolUseId": "toolu_placeholder_b00000015",
+     "description": "[text:47]",
+     "command": "[text:54]",
+     "startedAtOffsetMs": 0,
+     "outputFile": "/private/tmp/claude-501/-p-placeholder-2/sess-2/tasks/b00000015.output"
+    },
+    {
+     "id": "b00000016",
+     "toolUseId": "toolu_placeholder_b00000016",
+     "description": "[text:40]",
+     "command": "[text:228]",
+     "startedAtOffsetMs": 7305462,
+     "outputFile": "/private/tmp/claude-501/-p-placeholder-2/sess-2/tasks/b00000016.output"
+    },
+    {
+     "id": "b00000017",
+     "toolUseId": "toolu_placeholder_b00000017",
+     "description": "[text:33]",
+     "command": "[text:245]",
+     "startedAtOffsetMs": 13688011,
+     "outputFile": "/private/tmp/claude-501/-p-placeholder-2/sess-2/tasks/b00000017.output"
+    }
+   ]
+  }
+ }
+}

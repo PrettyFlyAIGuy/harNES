@@ -1,0 +1,122 @@
+{
+ "about": "What Claude Code 2.1.355 and Codex 0.179.0 drew when these texts were pasted into them (recorded 2026-12-22 against a local server that never answers; nothing was sent). The last 24 rows of each screen.",
+ "texts": {
+  "note": "harNES SUMMON A: you are linked with P2 tidepool (Codex), your reviewer.\nIt reads each finished turn. Nothing to do now.",
+  "brief": "PARTY QUEST - you are the implementer.\n\nTASK\nAdd a title to the home page, and keep the old address.\n\nRULES\n1. Rule number 1: keep the change small and say what you ran to check it.\n2. Rule number 2: keep the change small and say what you ran to check it.\n3. Rule number 3: keep the change small and say what you ran to check it.\n4. Rule number 4: keep the change small and say what you ran to check it.\n5. Rule number 5: keep the change small and say what you ran to check it.\n6. Rule number 6: keep the change small and say what you ran to check it.\n7. Rule number 7: keep the change small and say what you ran to check it.\n8. Rule number 8: keep the change small and say what you ran to check it.\n9. Rule number 9: keep the change small and say what you ran to check it.\n10. Rule number 10: keep the change small and say what you ran to check it.\n11. Rule number 11: keep the change small and say what you ran to check it.\n12. Rule number 12: keep the change small and say what you ran to check it.\n13. Rule number 13: keep the change small and say what you ran to check it.\n14. Rule number 14: keep the change small and say what you ran to check it.\n15. Rule number 15: keep the change small and say what you ran to check it.\n16. Rule number 16: keep the change small and say what you ran to check it.\n17. Rule number 17: keep the change small and say what you ran to check it.\n18. Rule number 18: keep the change small and say what you ran to check it.\n19. Rule number 19: keep the change small and say what you ran to check it.\n20. Rule number 20: keep the change small and say what you ran to check it.\n21. Rule number 21: keep the change small and say what you ran to check it.\n22. Rule number 22: keep the change small and say what you ran to check it.\n23. Rule number 23: keep the change small and say what you ran to check it.\n24. Rule number 24: keep the change small and say what you ran to check it.",
+  "compact": "/compact"
+ },
+ "boxes": [
+  {
+   "agent": "claude",
+   "text": "note",
+   "holds": false,
+   "what": "empty",
+   "screen": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                                                                                ◐ medium · /effort\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯  \n────────────────────────────────────────────────────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents"
+  },
+  {
+   "agent": "claude",
+   "text": "note",
+   "holds": true,
+   "what": "a short message",
+   "screen": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                                                                             ctrl+g to edit in Vim\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯ harNES SUMMON A: you are linked with P2 tidepool (Codex), your reviewer.\n  It reads each finished turn. Nothing to do now. \n────────────────────────────────────────────────────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)"
+  },
+  {
+   "agent": "claude",
+   "text": "brief",
+   "holds": true,
+   "what": "a long one, folded",
+   "screen": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                                                                      ctrl+y to paste deleted text\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯ [Pasted text #1 +29 lines] \n────────────────────────────────────────────────────────────────────────────────────────────────────\n  paste again to expand"
+  },
+  {
+   "agent": "claude",
+   "text": "note",
+   "holds": false,
+   "what": "a fold is not a short message",
+   "screen": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                                                                      ctrl+y to paste deleted text\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯ [Pasted text #1 +29 lines] \n────────────────────────────────────────────────────────────────────────────────────────────────────\n  paste again to expand"
+  },
+  {
+   "agent": "claude",
+   "text": "note",
+   "holds": true,
+   "what": "a narrow pane",
+   "screen": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                             ctrl+g to edit in Vim\n────────────────────────────────────────────────────\n❯ harNES SUMMON A: you are linked with P2 tidepool\n  (Codex), your reviewer.\n  It reads each finished turn. Nothing to do now. \n────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)"
+  },
+  {
+   "agent": "claude",
+   "text": "compact",
+   "holds": true,
+   "what": "/compact, with its menu",
+   "screen": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  ❯ /compact                    Free up context by summarizing the conversation so far\n    /autocompact                Set how full the context gets before auto-summarizing\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯ /compact \n────────────────────────────────────────────────────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)"
+  },
+  {
+   "agent": "claude",
+   "text": "brief",
+   "holds": true,
+   "what": "at work",
+   "screen": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n✢ Blanching… (19s)\n\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯ [Pasted text #1 +29 lines] \n────────────────────────────────────────────────────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)"
+  },
+  {
+   "agent": "claude",
+   "text": "brief",
+   "holds": false,
+   "what": "the owner typed after it",
+   "screen": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n✽ Blanching… (34s)\n\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯ [Pasted text #1 +29 lines]half a line \n────────────────────────────────────────────────────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)"
+  },
+  {
+   "agent": "codex",
+   "text": "note",
+   "holds": false,
+   "what": "empty",
+   "screen": "                                   ⣰⣿⣿⡿⢿⣿⣿⡇ ⢸⣿⣿⢀⣤⣶⣿⣿⣿⠟⠛⠻⣿⣿⣿⣿⣮⣿⣿⡷\n                                  ⢰⣿⣿⡟⠁⢸⣿⣿⡇ ⢸⣿⣿⣿⣿⠿⠿⣿⣿⣿⣦⣄⡀⠈⠛⠿⣿⣿⣿⣧⡀\n                                  ⣾⣿⣿⠃ ⢸⣿⣿⡇ ⢸⣿⣿⠋⠁  ⠈⠙⢻⣿⣿⣿⣶⣤⡀ ⠹⢿⣿⣷⡄\n                                  ⢸⣿⣿⣇ ⠸⣿⣿⣷⣦⣼⣿⣿      ⢸⣿⣿⠻⢿⣿⣿⡇ ⠘⣿⣿⣿\n                                  ⠈⢿⣿⣿⣦⡀⠈⠛⠿⣿⣿⣿⣿⣄⡀  ⢀⣠⣼⣿⣿  ⣿⣿⡇  ⣿⣿⣿⠇\n                                    ⢻⣿⣿⣿⣷⣦⣀⠈⠙⠻⣿⣿⣿⣶⣶⣿⣿⣿⣿⣿  ⣿⣿⡇ ⣠⣿⣿⣿\n                                    ⢸⣿⣿⡿⢿⣿⣿⣿⣦⣠⣴⣿⣿⣿⡿⠟⠋⢸⣿⣿  ⣿⣿⣷⣴⣿⣿⣿⠃\n                                    ⠘⣿⣿⣷ ⠈⠛⢿⣿⣿⣿⠿⠋⠉ ⣠⣴⣿⣿⣿  ⣿⣿⣿⣿⣿⠟⠁\n                                     ⠻⣿⣿⣿⣤⣀ ⠈⠉ ⢀⣤⣶⣿⣿⣿⠿⠟⠁ ⣰⣿⣿⡟⠋⠁\n                                      ⠈⠿⣿⣿⣿⣿⣶⣾⣿⣿⣿⣿⠟⠋⠁  ⣠⣼⣿⣿⡟\n                                         ⠙⠛⠛⠛⠻⠛⢿⣿⣿⣿⣿⣷⣾⣿⣿⣿⡿⠏\n                                                ⠈⠙⠛⠿⠿⠿⠿⠛⠉\n \n \n \n \n \n \n \n────────────────────────────────────────────────────────────────────────────────────────────────────\n› Ask Codex to do anything\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /w\n  ← for agents · ? for shortcuts"
+  },
+  {
+   "agent": "codex",
+   "text": "note",
+   "holds": true,
+   "what": "a short message",
+   "screen": "                                    ⣀⣶⣿⣿⣿⣿⡇ ⢸⣿⣿⡿⠛⠉⢀⣠⣴⣿⣿⣿⣷⣦⣀⠈⢻⣿⣿⡇\n                                   ⣰⣿⣿⡿⢿⣿⣿⡇ ⢸⣿⣿⢀⣤⣶⣿⣿⣿⠟⠛⠻⣿⣿⣿⣿⣮⣿⣿⡷\n                                  ⢰⣿⣿⡟⠁⢸⣿⣿⡇ ⢸⣿⣿⣿⣿⠿⠿⣿⣿⣿⣦⣄⡀⠈⠛⠿⣿⣿⣿⣧⡀\n                                  ⣾⣿⣿⠃ ⢸⣿⣿⡇ ⢸⣿⣿⠋⠁  ⠈⠙⢻⣿⣿⣿⣶⣤⡀ ⠹⢿⣿⣷⡄\n                                  ⢸⣿⣿⣇ ⠸⣿⣿⣷⣦⣼⣿⣿      ⢸⣿⣿⠻⢿⣿⣿⡇ ⠘⣿⣿⣿\n                                  ⠈⢿⣿⣿⣦⡀⠈⠛⠿⣿⣿⣿⣿⣄⡀  ⢀⣠⣼⣿⣿  ⣿⣿⡇  ⣿⣿⣿⠇\n                                    ⢻⣿⣿⣿⣷⣦⣀⠈⠙⠻⣿⣿⣿⣶⣶⣿⣿⣿⣿⣿  ⣿⣿⡇ ⣠⣿⣿⣿\n                                    ⢸⣿⣿⡿⢿⣿⣿⣿⣦⣠⣴⣿⣿⣿⡿⠟⠋⢸⣿⣿  ⣿⣿⣷⣴⣿⣿⣿⠃\n                                    ⠘⣿⣿⣷ ⠈⠛⢿⣿⣿⣿⠿⠋⠉ ⣠⣴⣿⣿⣿  ⣿⣿⣿⣿⣿⠟⠁\n                                     ⠻⣿⣿⣿⣤⣀ ⠈⠉ ⢀⣤⣶⣿⣿⣿⠿⠟⠁ ⣰⣿⣿⡟⠋⠁\n                                      ⠈⠿⣿⣿⣿⣿⣶⣾⣿⣿⣿⣿⠟⠋⠁  ⣠⣼⣿⣿⡟\n                                         ⠙⠛⠛⠛⠻⠛⢿⣿⣿⣿⣿⣷⣾⣿⣿⣿⡿⠏\n                                                ⠈⠙⠛⠿⠿⠿⠿⠛⠉\n \n \n \n \n \n \n────────────────────────────────────────────────────────────────────────────────────────────────────\n› harNES SUMMON A: you are linked with P2 tidepool (Codex), your reviewer.\n  It reads each finished turn. Nothing to do now.\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /w"
+  },
+  {
+   "agent": "codex",
+   "text": "brief",
+   "holds": true,
+   "what": "a long one, folded",
+   "screen": "                                    ⣀⣶⣿⣿⣿⣿⡇ ⢸⣿⣿⡿⠛⠉⢀⣠⣴⣿⣿⣿⣷⣦⣀⠈⢻⣿⣿⡇\n                                   ⣰⣿⣿⡿⢿⣿⣿⡇ ⢸⣿⣿⢀⣤⣶⣿⣿⣿⠟⠛⠻⣿⣿⣿⣿⣮⣿⣿⡷\n                                  ⢰⣿⣿⡟⠁⢸⣿⣿⡇ ⢸⣿⣿⣿⣿⠿⠿⣿⣿⣿⣦⣄⡀⠈⠛⠿⣿⣿⣿⣧⡀\n                                  ⣾⣿⣿⠃ ⢸⣿⣿⡇ ⢸⣿⣿⠋⠁  ⠈⠙⢻⣿⣿⣿⣶⣤⡀ ⠹⢿⣿⣷⡄\n                                  ⢸⣿⣿⣇ ⠸⣿⣿⣷⣦⣼⣿⣿      ⢸⣿⣿⠻⢿⣿⣿⡇ ⠘⣿⣿⣿\n                                  ⠈⢿⣿⣿⣦⡀⠈⠛⠿⣿⣿⣿⣿⣄⡀  ⢀⣠⣼⣿⣿  ⣿⣿⡇  ⣿⣿⣿⠇\n                                    ⢻⣿⣿⣿⣷⣦⣀⠈⠙⠻⣿⣿⣿⣶⣶⣿⣿⣿⣿⣿  ⣿⣿⡇ ⣠⣿⣿⣿\n                                    ⢸⣿⣿⡿⢿⣿⣿⣿⣦⣠⣴⣿⣿⣿⡿⠟⠋⢸⣿⣿  ⣿⣿⣷⣴⣿⣿⣿⠃\n                                    ⠘⣿⣿⣷ ⠈⠛⢿⣿⣿⣿⠿⠋⠉ ⣠⣴⣿⣿⣿  ⣿⣿⣿⣿⣿⠟⠁\n                                     ⠻⣿⣿⣿⣤⣀ ⠈⠉ ⢀⣤⣶⣿⣿⣿⠿⠟⠁ ⣰⣿⣿⡟⠋⠁\n                                      ⠈⠿⣿⣿⣿⣿⣶⣾⣿⣿⣿⣿⠟⠋⠁  ⣠⣼⣿⣿⡟\n                                         ⠙⠛⠛⠛⠻⠛⢿⣿⣿⣿⣿⣷⣾⣿⣿⣿⡿⠏\n                                                ⠈⠙⠛⠿⠿⠿⠿⠛⠉\n \n \n \n \n \n \n \n────────────────────────────────────────────────────────────────────────────────────────────────────\n› [Pasted Content 1913 chars]\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /w"
+  },
+  {
+   "agent": "codex",
+   "text": "note",
+   "holds": false,
+   "what": "a fold is not a short message",
+   "screen": "                                    ⣀⣶⣿⣿⣿⣿⡇ ⢸⣿⣿⡿⠛⠉⢀⣠⣴⣿⣿⣿⣷⣦⣀⠈⢻⣿⣿⡇\n                                   ⣰⣿⣿⡿⢿⣿⣿⡇ ⢸⣿⣿⢀⣤⣶⣿⣿⣿⠟⠛⠻⣿⣿⣿⣿⣮⣿⣿⡷\n                                  ⢰⣿⣿⡟⠁⢸⣿⣿⡇ ⢸⣿⣿⣿⣿⠿⠿⣿⣿⣿⣦⣄⡀⠈⠛⠿⣿⣿⣿⣧⡀\n                                  ⣾⣿⣿⠃ ⢸⣿⣿⡇ ⢸⣿⣿⠋⠁  ⠈⠙⢻⣿⣿⣿⣶⣤⡀ ⠹⢿⣿⣷⡄\n                                  ⢸⣿⣿⣇ ⠸⣿⣿⣷⣦⣼⣿⣿      ⢸⣿⣿⠻⢿⣿⣿⡇ ⠘⣿⣿⣿\n                                  ⠈⢿⣿⣿⣦⡀⠈⠛⠿⣿⣿⣿⣿⣄⡀  ⢀⣠⣼⣿⣿  ⣿⣿⡇  ⣿⣿⣿⠇\n                                    ⢻⣿⣿⣿⣷⣦⣀⠈⠙⠻⣿⣿⣿⣶⣶⣿⣿⣿⣿⣿  ⣿⣿⡇ ⣠⣿⣿⣿\n                                    ⢸⣿⣿⡿⢿⣿⣿⣿⣦⣠⣴⣿⣿⣿⡿⠟⠋⢸⣿⣿  ⣿⣿⣷⣴⣿⣿⣿⠃\n                                    ⠘⣿⣿⣷ ⠈⠛⢿⣿⣿⣿⠿⠋⠉ ⣠⣴⣿⣿⣿  ⣿⣿⣿⣿⣿⠟⠁\n                                     ⠻⣿⣿⣿⣤⣀ ⠈⠉ ⢀⣤⣶⣿⣿⣿⠿⠟⠁ ⣰⣿⣿⡟⠋⠁\n                                      ⠈⠿⣿⣿⣿⣿⣶⣾⣿⣿⣿⣿⠟⠋⠁  ⣠⣼⣿⣿⡟\n                                         ⠙⠛⠛⠛⠻⠛⢿⣿⣿⣿⣿⣷⣾⣿⣿⣿⡿⠏\n                                                ⠈⠙⠛⠿⠿⠿⠿⠛⠉\n \n \n \n \n \n \n \n────────────────────────────────────────────────────────────────────────────────────────────────────\n› [Pasted Content 1913 chars]\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /w"
+  },
+  {
+   "agent": "codex",
+   "text": "note",
+   "holds": true,
+   "what": "a narrow pane",
+   "screen": "                  ⣰⣿⣿⠟⠋⠉⣉⣭⣿⣿⣿⠿⠿⢿⣿⣿⣷⣄\n               ⢀⣠⣤⣿⣿⠏⢠⣴⣿⣿⡿⠛⢉⣠⣤⣤⣀⠈⠻⣿⣿⣧\n              ⣰⣿⣿⣿⣿⣿ ⢸⣿⡏⣁⣤⣶⣿⣿⠿⢿⣿⣷⣶⣽⣿⣿\n             ⢰⣿⣿⠋⢸⣿⣿ ⢸⣿⣿⣿⠿⠿⣿⣿⣦⣤⡈⠙⠻⣿⣿⣿⣄\n             ⢻⣿⣿ ⢸⣿⣿⣀⢸⣿⡏    ⢹⣿⣿⣿⣷⣦⡀⠙⣿⣿⡆\n             ⠘⣿⣿⣦⡈⠛⢿⣿⣿⣿⣇    ⣸⣿⣷⠉⢻⣿⡇ ⢸⣿⣿\n              ⠈⣿⣿⣿⣶⣤⣈⠙⠻⣿⣿⣶⣶⣿⣿⣿⣿ ⢸⣿⡇⢀⣾⣿⡿\n               ⣿⣿⣟⠻⢿⣿⣷⣶⣿⣿⡿⠟⠋⣸⣿⣿ ⢸⣿⣷⣿⣿⡿⠃\n               ⠹⣿⣿⣦⡀⠉⠛⠟⠋⢁⣠⣶⣾⣿⡿⠟ ⣿⣿⡿⠟⠋\n                ⠘⠿⣿⣿⣷⣶⣶⣾⣿⣿⡟⠛⠁⢀⣠⣾⣿⡿⠁\n                  ⠈⠉⠛⠛⠛⠛⠿⣿⣿⣿⣿⣿⣿⡿⠛\n                          ⠉⠉⠉⠉⠁\n \n \n \n \n \n────────────────────────────────────────────────────\n› harNES SUMMON A: you are linked with P2 tidepool\n  (Codex), your reviewer.\n  It reads each finished turn. Nothing to do now.\n────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /w\n  /w"
+  },
+  {
+   "agent": "codex",
+   "text": "compact",
+   "holds": true,
+   "what": "/compact, with its menu",
+   "screen": " \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n› /compact  summarize conversation to prevent hitting the context limit                             \n────────────────────────────────────────────────────────────────────────────────────────────────────\n› /compact\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /w"
+  },
+  {
+   "agent": "codex",
+   "text": "brief",
+   "holds": true,
+   "what": "at work",
+   "screen": " \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n• Working (19s • esc to interrupt)\n \n────────────────────────────────────────────────────────────────────────────────────────────────────\n› [Pasted Content 1913 chars]\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /w · count\n  the ferns\n  tab to queue message"
+  },
+  {
+   "agent": "codex",
+   "text": "brief",
+   "holds": false,
+   "what": "the owner typed after it",
+   "screen": " \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n \n• Working (34s • esc to interrupt)\n \n────────────────────────────────────────────────────────────────────────────────────────────────────\n› [Pasted Content 1913 chars]half a line\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /w · count\n  the ferns\n  tab to queue message"
+  }
+ ]
+}

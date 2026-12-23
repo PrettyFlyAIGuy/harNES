@@ -1,0 +1,335 @@
+/* --- summons ----------------------------------------------------------
+   Two consoles linked into a duo. See core.ts and ui/Summon.tsx.
+   ONE COLOUR PER LETTER, named by the SYSTEM (palette groupA/B/C) - violet on
+   the NES family, where it is the one hue no status uses, and the darkest
+   green on the Handheld, which has no hue to spend. A system that names none
+   falls back to its own accent roles: the fallbacks here used to be NES
+   pink, which is how every system ended up drawing it. Everything below
+   reads `--lc`. */
+.sg-A { --lc: var(--hn-group-a, var(--hn-accent)); }
+.sg-B { --lc: var(--hn-group-b, var(--hn-selected)); }
+.sg-C { --lc: var(--hn-group-c, var(--hn-accent)); }
+.sg-D { --lc: var(--hn-group-a, var(--hn-accent)); }
+.sg-E { --lc: var(--hn-group-b, var(--hn-selected)); }
+.sg-F { --lc: var(--hn-group-c, var(--hn-accent)); }
+.sg-G { --lc: var(--hn-group-a, var(--hn-accent)); }
+.sg-H { --lc: var(--hn-group-b, var(--hn-selected)); }
+
+.sm-pane .hmark, .summonchip .hmark, .pq-who .hmark { margin-right: 5px; vertical-align: -2px; }
+.duo > div { position: relative; }
+
+/* The HUD's count of duos, in the link colour. */
+.stat.summons .stat-k, .stat.summons .stat-v { color: var(--hn-group-a, var(--hn-accent)); }
+
+/* The rail: a bracket down the left of adjacent members, tagged with the letter. */
+/* IN THE RAIL'S LEFT GUTTER (the list owns 20px of it, see .rail-list), so a
+   pair's cards keep the column's left edge, FIND's and the dock's. It sits at
+   12-18px of the gutter, right of a group's membership line (9-11px). */
+.duo { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.duo::before { content: ''; position: absolute; left: -8px; top: 8px; bottom: 10px; width: 6px;
+               border: 2px solid var(--lc); border-right: 0; }
+/* The tag is the first row of the bracket, in flow: an absolute tag hanging above
+   the first card was clipped by the rail's scroll edge on the top duo. */
+.duo .rail-group-tag { font-size: 11px; letter-spacing: 1px; line-height: 1; color: var(--lc);
+           margin: 0 0 -4px 2px; }
+.sm-role { font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px; padding: 0 5px;
+           border: 2px solid var(--lc); color: var(--lc); flex-shrink: 0; line-height: 1.4; }
+.sm-role.impl { background: var(--lc); color: var(--hn-bg); }
+/* ALPHA, beside the feature's name. In the ink of whatever it sits in, boxed,
+   so it reads on every system without spending a colour of its own. */
+.sm-alpha { font-family: var(--hn-font-label); font-size: 10px; letter-spacing: 1px; line-height: 1.3;
+            padding: 0 4px; margin-left: 6px; border: 1px solid currentColor; vertical-align: middle; }
+
+/* The ledger: the chip and the controls, in the same box the ledger already uses. */
+.summonchip { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px;
+            border: 2px solid var(--lc); color: var(--lc); background: var(--hn-bg);
+            font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px; line-height: 1;
+            white-space: nowrap; flex: 0 0 auto; max-width: 100%; overflow: hidden; }
+.summonchip b { font-weight: 400; color: var(--hn-text); }
+/* What gives way in a narrow pane: the status words, never the round. */
+.summonchip > * { flex: 0 0 auto; }
+.summonchip > .sm-status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.summonchip > .sm-rnd { flex: 0 0 auto; }
+.pq-head .pq-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pq-head .qgroup-n { flex: 0 0 auto; }
+.summonchip .sm-reason { color: var(--hn-text-dim); text-transform: none; letter-spacing: 0; font-family: var(--hn-font-body); font-size: 12px; }
+/* COMPACT ON A NARROW PANE. In a split the chip was cut off at its right edge,
+   taking the round with it. Under 560px of pane the word SUMMON (the letter
+   stays) and the message count go, so the role, phase and round survive. */
+@container stage (max-width: 560px) {
+  .summonchip .sm-word, .summonchip .sm-msgs { display: none; }
+  .summonchip { gap: 6px; padding: 0 7px; }
+}
+.summonchip.ok { border-color: var(--hn-working-fill); color: var(--hn-working-text); }
+.summonchip.bad { border-color: var(--hn-danger-fill); color: var(--hn-danger-text); }
+.sm-actions { display: inline-flex; align-items: center; gap: 8px; }
+.sm-btn { border-color: var(--lc); color: var(--lc); }
+.sm-btn .hk { color: var(--lc); }
+.sm-btn:hover:not(:disabled) { color: var(--hn-text); background: var(--hn-track); }
+.sm-btn:hover:not(:disabled) .hk { color: inherit; }
+.sm-btn:disabled { opacity: 0.4; cursor: default; }
+.sm-btn.sm-stop { border-color: var(--hn-danger-fill); color: var(--hn-danger-text); }
+/* Under the pointer too: that is where it is when it has just been pressed. */
+.sm-btn.armed, .sm-btn.armed:hover:not(:disabled) { color: var(--hn-bg); background: var(--hn-danger-text); border-color: var(--hn-danger-text); }
+
+/* SUMMON <AGENT> and its window: a command window over the whole board, like
+   CONFIG. The overlay is portalled into the board (see ui/Summon.tsx), so a
+   narrow split pane can no longer clip it. MAX-HEIGHT 100% OF THE BOARD: in a
+   centring flex box a taller child overflows both ends and loses its top, so
+   it is capped to the board and scrolls - only on a window too short to hold it. */
+.sm-anchor { display: inline-flex; }
+.sm-picker {
+  display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; width: 440px; max-width: 92vw; outline: none;
+  max-height: 100%; min-height: 0; overflow-y: auto; color: var(--hn-text);
+  background: var(--hn-bg); border: 2px solid var(--hn-text); box-shadow: inset 0 0 0 2px var(--hn-border);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px),
+                     calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+/* The title row: CONFIG's head and title, sat closer to what follows. */
+.sm-picker .sm-head { margin-bottom: 0; justify-content: space-between; flex: 0 0 auto; }
+.sm-for { margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 0 auto; }
+.sm-picker > * { flex-shrink: 0; }
+.sm-k { font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1.5px; color: var(--hn-text-dim); }
+.sm-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sm-preview { display: flex; align-items: center; gap: 8px; font-family: var(--hn-font-label); font-size: 11px;
+              letter-spacing: 1px; color: var(--hn-text-dim); min-width: 0; white-space: nowrap; }
+.sm-preview-k { flex: none; }
+.sm-pane { display: inline-flex; align-items: center; min-width: 0; overflow: hidden;
+           border: 2px solid var(--hn-border); padding: 2px 7px; color: var(--hn-text); }
+.sm-preview > .sm-pane:last-child, .sm-preview > .sm-arrow { flex: none; }
+.sm-arrow { color: var(--hn-group-a, var(--hn-accent)); }
+.sm-hint { font-family: var(--hn-font-body); font-size: 13px; color: var(--hn-text-dim); line-height: 1.45; text-wrap: pretty; }
+/* The way on and the way out stay in sight when the window is too short for the rest. */
+.sm-picker > .sm-foot { position: sticky; bottom: -16px; margin-bottom: -16px; padding: 8px 0 16px; background: var(--hn-bg); }
+.sm-go { flex: 0 0 auto; padding: 6px 14px; }
+
+/* The quest card: a quest group window in the link colour. */
+.pq .pq-head { border-bottom-color: var(--hn-text); }
+.pq-title { white-space: nowrap; }
+.pq .pq-head.link { background: var(--lc); color: var(--hn-bg); }
+.pq .pq-head.link .qgroup-slot, .pq .pq-head.link .qgroup-n { color: var(--hn-bg); }
+.pq .pq-head.ok { background: var(--hn-working-fill); color: var(--hn-bg); }
+.pq .pq-head.ok .qgroup-n { color: var(--hn-bg); }
+.pq .pq-head.bad { background: var(--hn-danger-fill); color: var(--hn-bg); }
+.pq .pq-head.bad .qgroup-n { color: var(--hn-bg); }
+.pq-body { display: flex; flex-direction: column; gap: 9px; padding: 9px 10px; }
+.pq-who { display: flex; flex-direction: column; gap: 2px; font-family: var(--hn-font-label); font-size: 12px;
+          letter-spacing: 1px; color: var(--hn-text-dim); }
+.pq-who b { color: var(--lc); font-weight: 400; margin-right: 6px; }
+.pq-k { font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1.5px; color: var(--hn-text-dim); }
+.pq-v { font-family: var(--hn-font-body); font-size: 13px; color: var(--hn-text); line-height: 1.45; white-space: pre-wrap; }
+.pq-v.cmd { color: var(--hn-selected); background: color-mix(in srgb, var(--hn-bg) 90%, var(--hn-text) 10%);
+            padding: 4px 7px; border: 2px solid var(--hn-border); font-family: var(--hn-font-terminal-active); }
+.pq-field { display: flex; flex-direction: column; gap: 4px; }
+.pq-input { background: var(--hn-bg); color: var(--hn-text); border: 2px solid var(--hn-border);
+            padding: 6px 8px; font-family: var(--hn-font-body); font-size: 13px; line-height: 1.45;
+            outline: none; resize: vertical; width: 100%; }
+.pq-input.cmd { font-family: var(--hn-font-terminal-active); color: var(--hn-selected); }
+.pq-input:focus { border-color: var(--lc); }
+.pq-pips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pq-pip { font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px; padding: 2px 6px;
+          border: 2px solid color-mix(in srgb, var(--hn-border) 45%, var(--hn-bg)); color: var(--hn-ink-faint, var(--hn-border)); }
+.pq-pip.p-done { border-color: var(--hn-border); color: var(--hn-ink-small, var(--hn-text-dim)); }
+/* On a light ground a future step reads in full ink, so it is told apart from a
+   finished one by its outline instead: dashed, not yet drawn. */
+[data-light] .pq-pip:not(.p-done):not(.p-now):not(.p-ok):not(.p-bad) { border-style: dashed; border-color: var(--hn-text-dim); }
+.pq-pip.p-now { border-color: var(--lc); color: var(--lc); }
+.pq-pip.p-ok { border-color: var(--hn-working-fill); color: var(--hn-working-text); }
+.pq-pip.p-bad { border-color: var(--hn-danger-fill); color: var(--hn-danger-text); }
+.pq-feed { display: flex; flex-direction: column; }
+.pq-msg { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0;
+          border-top: 2px solid color-mix(in srgb, var(--hn-border) 45%, var(--hn-bg)); font-size: 12.5px; }
+.pq-who-chip { font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px; color: var(--lc); }
+.pq-line { font-family: var(--hn-font-body); color: var(--hn-text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pq-line b { color: var(--hn-text); font-weight: 500; }
+.pq-rnd { font-family: var(--hn-font-label); font-size: 11px; color: var(--hn-ink-faint, var(--hn-border)); min-width: 8px; }
+.pq-msg.pending .pq-line { color: var(--hn-ink-faint, var(--hn-border)); font-style: italic; }
+[data-light] :is(.pq-k, .pq-who, .pq-line, .pq-btn) { color: var(--hn-ink-small); }
+.pq-outcome { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; }
+.pq-o { display: flex; flex-direction: column; gap: 1px; }
+.pq-o .pq-k { font-size: 11px; }
+.pq-n { font-family: var(--hn-font-numeral); font-size: 22px; line-height: 1; color: var(--hn-text);
+        font-variant-numeric: tabular-nums; }
+.pq-n.ok { color: var(--hn-working-text); }
+.pq-n.warn { color: var(--hn-idle); }
+.pq-n.link { color: var(--lc); }
+.pq-acts { display: flex; gap: 6px; margin-top: 2px; }
+.pq-btn { flex: 1; font-size: 12px; padding: 6px 4px; }
+.pq-btn:disabled { opacity: 0.4; cursor: default; }
+.pq-btn.stop { border-color: var(--hn-danger-fill); color: var(--hn-danger-text); }
+
+/* --- the summoning rite --------------------------------------------------
+   Over the stage, not over the board or the window: SummonRite places it on
+   the stage column, so the rails keep working and the summon reads as
+   something happening ON the pane. See ui/SummonRite for the beats.
+
+   NO GROUND AND NO FLASH (live test, 2026-12-03). It drew a full-board
+   ground (black at 86%) and then two frames of solid --hn-text, the light
+   grey that flashed the whole window. The opaque black box behind the ring
+   was the same ground, shrunk: the beat was a class, `rite-mark` on the mark
+   beat, which matched the mark's own centring rule below (left/top 50%,
+   translate -50%), so the rite itself became a half-size box in the middle of
+   the board. The beat is a data attribute now, and only the ring, the mark
+   and the name are drawn, straight over the pane. */
+.rite {
+  position: absolute; inset: 0; z-index: 40;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  background: none;
+  pointer-events: none;
+}
+.rite-ring { position: relative; width: 240px; height: 240px; }
+/* A rune is a square, not a glyph: at this size a character would be at the
+   mercy of a font, and every other mark in this app is placed by hand. */
+.rite-rune {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+  background: var(--hn-border); opacity: 0.35;
+}
+.rite-rune.on { background: var(--hn-group-a, var(--hn-accent)); opacity: 1; }
+.rite-mark {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  /* STEPPED, not scaled: it lands at full size on its first frame. A grow
+     would be the one smooth motion on a screen made of hard pixels. */
+}
+.rite-name {
+  font-size: 18px; letter-spacing: 4px; color: var(--hn-text);
+  /* Over a live terminal, so the name keeps a ground of its own, its own size. */
+  background: var(--hn-bg); padding: 2px 8px;
+}
+/* The rite is a flourish, and a flourish is the first thing to go. */
+@media (prefers-reduced-motion: reduce) { .rite { display: none; } }
+
+/* THE SUMMON STRIP, the card's own part for everything a summon has to say:
+   the role, then the partner, which is the part that may truncate - the tag is
+   the fact, and it never gives. 11px, dim, the role in a 1px box: colour on a
+   card is for state, and the bracket beside the pair already carries the
+   pair's colour. Drawn as the host's bottom row (.pcard-row.pcard-strip), under the
+   details row when the card has one. */
+.pcard-duo { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; height: 16px; color: var(--hn-text-dim); }
+.pcard-duo .sm-role, .pcard-duo .sm-role.impl {
+  box-sizing: border-box; height: 14px; padding: 0 3px; border: 1px solid currentColor; background: none;
+  color: var(--hn-text-dim); font-size: 11px; line-height: 12px;
+}
+.pcard-duo .hmark-ink rect { fill: var(--hn-text-dim); }
+.pcard-duo-partner { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden;
+                     font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px;
+                     color: var(--hn-text-dim); white-space: nowrap; text-overflow: ellipsis; }
+
+/* UNLINK and UNLINK?, DISMISS and DISMISS?, share one cell, so a button keeps its width. */
+.sm-armword { display: inline-grid; }
+.pq-btn.armed { background: var(--hn-danger-text); border-color: var(--hn-danger-text); color: var(--hn-bg); }
+.sm-armword > span { grid-area: 1 / 1; text-align: center; white-space: nowrap; }
+.sm-armword > span.off { visibility: hidden; }
+
+/* UNLINK and DISMISS side by side; in the narrowest ledger form they fold into
+   one `A ▾` menu (.sm-more) with SEND and STOP, whose list hangs below the ledger, out of the row's
+   flow, so it never adds a line to the header. */
+.sm-exits { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.sm-more { position: relative; display: inline-flex; }
+.sm-more-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
+                display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px;
+                background: var(--hn-bg); border: 2px solid var(--hn-text); white-space: nowrap; }
+.sm-btn.on { color: var(--hn-text); background: var(--hn-track); }
+/* Folded into the host's ▾ pane menu (narrowest panes): one column, words in full. */
+.pane-menu-list .sm-actions, .pane-menu-list .sm-exits { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+
+/* A member by project and agent: the project truncates, the agent never does. */
+.sm-member { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.sm-proj { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-agent { flex: none; white-space: nowrap; }
+.pq-member { display: flex; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; }
+.pq-member > b, .pq-member > .hmark { flex: none; }
+
+/* --- SUMMON COMPLETE -----------------------------------------------------
+   One framed box over the top of the calling pane, after the rite: who
+   joined, what a summon is for, and the next step. The house notice shape
+   (.rail-notice): a 2px frame in the text colour on the board's ground,
+   nothing on one edge only. The duo's colour is in the words, not a bar.
+   See ui/SummonComplete. */
+.sm-done-lane {
+  position: absolute; inset: 0 0 auto 0; z-index: 41;
+  display: flex; justify-content: center;
+  /* Clear of the pane's header, over the oldest lines of its terminal and
+     well away from the agent's input at the bottom. */
+  padding: 56px 16px 0; box-sizing: border-box;
+  pointer-events: none;
+}
+.sm-done {
+  pointer-events: auto; cursor: pointer;
+  display: grid; grid-template-columns: auto 1fr auto; column-gap: 14px; align-items: start;
+  width: 100%; max-width: 460px; box-sizing: border-box; padding: 12px 10px 12px 14px;
+  background: var(--hn-bg); color: var(--hn-text);
+  border: 2px solid var(--hn-text);
+  /* A second frame inside the first, in the duo's colour: the era's dialog
+     box, drawn all the way round. */
+  box-shadow: inset 0 0 0 2px var(--hn-bg), inset 0 0 0 4px var(--lc);
+  /* The box opens in three hard steps, as these windows did. */
+  animation: sm-done-open 180ms steps(3, end) both;
+  transform-origin: 50% 0;
+  transition: opacity 500ms steps(4, end);
+}
+.sm-done.fading { opacity: 0; }
+@keyframes sm-done-open { from { transform: scaleY(0.2); } to { transform: none; } }
+.sm-done-mark { padding-top: 2px; }
+.sm-done-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.sm-done-title { font-size: 16px; letter-spacing: 3px; line-height: 1.1; color: var(--hn-text); }
+.sm-done-joined { font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1.5px; line-height: 1.2; color: var(--lc); }
+.sm-done-line {
+  font-family: var(--hn-font-body); font-size: 13px; line-height: 1.45; color: var(--hn-text);
+  /* No word alone on the last line. */
+  text-wrap: pretty;
+}
+.sm-done-line .cmdkey { margin: 0 1px 0 0; vertical-align: 0; }
+/* The time left, as cells: the gauge every other countdown here is. */
+.sm-done-clock { display: flex; gap: 2px; height: 4px; margin-top: 4px; max-width: 120px; }
+.sm-done-clock > span { flex: 1; background: var(--hn-border); }
+.sm-done-clock > span.on { background: var(--lc); }
+.sm-done-x {
+  border: 0; background: none; color: var(--hn-text-dim); cursor: pointer;
+  font-family: var(--hn-font-label); font-size: 12px; line-height: 1; padding: 2px 2px 4px;
+}
+.sm-done-x:hover { color: var(--hn-text); }
+.sm-done.still { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sm-done { animation: none; transition: none; }
+}
+
+/* WATCH and WAITING on the quest card. */
+.pq-wait { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border: 2px dashed var(--lc); }
+.pq-wait-k { font-family: var(--hn-font-label); font-size: 12px; letter-spacing: 1.5px; color: var(--lc); }
+.pq-wait-why { font-family: var(--hn-font-body); font-size: 12px; color: var(--hn-text-dim); text-wrap: pretty; }
+.pq-watch { display: flex; flex-direction: column; gap: 8px; }
+.pq-wstatus { font-family: var(--hn-font-label); font-size: 12px; letter-spacing: 1.5px; color: var(--lc); }
+.pq-wlast { font-size: 12px; color: var(--hn-text-dim); text-wrap: pretty; }
+.pq-wopen { display: flex; flex-direction: column; gap: 3px; }
+.pq-wfind { font-family: var(--hn-font-body); font-size: 12px; color: var(--hn-text); overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: pretty; }
+.pq-wfind b { color: var(--lc); font-weight: 500; margin-right: 4px; }
+.pq-wcap { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pq-wcap .pq-input { width: auto; padding: 2px 4px; }
+
+/* CTX GROWTH stays on one line in a three-column grid. */
+.pq-o .pq-k { white-space: nowrap; }
+.pq-acts.pq-acts2 { flex-wrap: wrap; }
+.pq-acts.pq-acts2 .pq-btn { flex: 1 1 calc(50% - 3px); white-space: nowrap; }
+
+/* The same form controls serve the floating picker and the 312px quest rail. */
+.sm-picker { width: 520px; --lc: var(--hn-selected); white-space: normal; text-align: left; }
+.sm-picker .sm-modes { margin-top: 3px; border-top: 2px solid var(--hn-border); padding-top: 12px; }
+.sm-modes .shelf-btn { flex: 1 0 auto; justify-content: center; min-height: 30px; }
+.sm-picker .sm-k b, .sm-excerpt summary { color: var(--hn-selected); font-weight: 400; }
+.sm-picker .sm-k span { letter-spacing: 0; }
+.sm-excerpt { font: 13px/1.5 var(--hn-font-body); }
+.sm-excerpt summary { cursor: pointer; }
+.sm-excerpt .pq-v { max-height: 120px; overflow-y: auto; padding: 6px; }
+.sm-disclosure { border-top: 1px solid var(--hn-border); padding-top: 7px; }
+.sm-picker .pq-input, .pq .pq-input { box-sizing: border-box; min-width: 0; }
+.sm-picker .pq-v, .pq .pq-v, .pq-wfind { overflow-wrap: anywhere; }
+.pq .railbtn[aria-pressed] { flex: 1 1 auto; white-space: nowrap; }
+.pq .railbtn[aria-pressed="true"] { border-color: var(--lc); color: var(--lc); }
+.sm-picker :focus-visible, .pq :focus-visible { outline: 2px solid var(--hn-selected); outline-offset: 1px; }
+.pq-brief-head { justify-content: space-between; }
+.pq-brief-head .railbtn { flex: none; padding: 3px 10px; font-size: 12px; }
+.pq-wfind.full { display: block; overflow: visible; }
+
+/* HANDHELD: the chosen model and the step it is at, filled (renderer/styles.css). */
+:root[data-system="gb-01"] :is(.pq .railbtn[aria-pressed="true"], .pq-pip.p-now) { background: var(--hn-text); border-color: var(--hn-text); color: var(--hn-bg); }

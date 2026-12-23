@@ -1,0 +1,81 @@
+# Packaging harNES as a real macOS app.
+#
+# The point of this file is that a GUI launch is the case harNES was written for.
+# `npx electron .` inherits a terminal's environment - PATH, CLAUDE_CONFIG_DIR, the
+# lot - and that is exactly the environment the app's defences assume it does NOT
+# have (main/pty.ts resolves PATH from a login shell precisely because a
+# GUI-launched Electron has almost none). Running it from /Applications is running
+# it the way it is meant to run.
+
+# Never change this after 1.0: macOS keeps every permission a person gave under it.
+appId: app.harnes.console
+productName: harNES
+copyright: "Copyright © 2026 PrettyFlyAIGuy"
+
+directories:
+  output: release
+  buildResources: build
+
+# vite has already bundled the renderer, main and preload; node_modules ships only
+# for what genuinely cannot be bundled.
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+  - '!**/*.map'
+  # Bundled into dist/renderer by vite, so shipping them again is dead weight.
+  - '!node_modules/react/**'
+  - '!node_modules/react-dom/**'
+  - '!node_modules/zustand/**'
+  - '!node_modules/@xterm/**'
+  - '!node_modules/{scheduler,use-sync-external-store,loose-envify,js-tokens}/**'
+  # node-pty loads lib/ and build/Release/{pty.node,spawn-helper} and nothing else:
+  # the rest is its sources, tests, Windows code and a second copy of pty.node.
+  - '!node_modules/nan/**'
+  - '!node_modules/node-pty/{bin,deps,scripts,src,typings}/**'
+  - '!node_modules/node-pty/binding.gyp'
+  - '!node_modules/node-pty/lib/*.test.js'
+  # better-sqlite3 ships its JavaScript, its licence and one binary. Not SQLite's
+  # source, and not the packages that only fetch the binary at install time.
+  - '!node_modules/better-sqlite3/{deps,src,binding.gyp}'
+  - '!node_modules/better-sqlite3/{deps,src}/**'
+  - '!node_modules/better-sqlite3/build/Release/{obj,obj.target,.deps}/**'
+  - '!node_modules/better-sqlite3/build/Release/test_extension.node'
+  - '!node_modules/{prebuild-install,tar-fs,tar-stream,simple-get,simple-concat,node-abi,napi-build-utils,github-from-package,expand-template,mkdirp-classic,tunnel-agent,detect-libc,rc,deep-extend,pump,bl,base64-js,buffer,decompress-response,mimic-response,end-of-stream,fs-constants,ieee754,inherits,minimist,once,readable-stream,safe-buffer,string_decoder,strip-json-comments,util-deprecate,wrappy,ini,chownr}/**'
+
+# The licences of everything bundled. Written by scripts/notices.mjs in `npm run build`.
+extraResources:
+  - THIRD-PARTY-NOTICES.txt
+  - LICENSE
+  - LICENSE-ART
+  - LICENSING.md
+  # Electron's own two, as its downloads carry them: the second is Chromium's and Node.js's, 9 MB of it.
+  - from: node_modules/electron/dist/LICENSE
+    to: LICENSE.electron.txt
+  - from: node_modules/electron/dist/LICENSES.chromium.html
+    to: LICENSES.chromium.html
+
+asar: true
+# node-pty is a native module: it must sit on the real filesystem, not inside the
+# asar, or dlopen cannot find pty.node. better-sqlite3's binary is the same.
+asarUnpack:
+  - '**/node_modules/node-pty/**'
+  - '**/node_modules/better-sqlite3/build/Release/better_sqlite3.node'
+
+# Rebuild native deps against Electron's ABI rather than the local node's.
+npmRebuild: true
+
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - target: dir
+      arch: [arm64]
+  # Not signed here. `npm run package` signs after the build (scripts/sign-app.sh)
+  # with the first certificate in your keychain, or ad hoc if there is none: an
+  # unsigned arm64 binary will not launch at all.
+  identity: null
+  hardenedRuntime: false
+  # harNES spawns `claude`, reads transcripts under ~/.claude and writes ~/.harnes.
+  # It is a developer tool run against your own machine; nothing here is sandboxed.
+  extendInfo:
+    NSHighResolutionCapable: true

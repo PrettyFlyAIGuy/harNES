@@ -1,0 +1,92 @@
+/* THE APP'S TYPE, SHIPPED WITH THE APP. These faces used to come from Google
+   Fonts at startup, which meant every launch asked a third party for them and an
+   offline launch drew the board in Courier. They are the same families, weights
+   and styles the old link asked for (Press Start 2P; Silkscreen 400/700; IBM Plex
+   Mono 400/500; Jersey 10; JetBrains Mono 400/700; VT323), under the same family
+   names, so nothing that names a face had to change.
+
+   The files are the official ones from github.com/google/fonts (ofl/), converted
+   to woff2 whole: no subsetting and no renaming, so the Reserved Font Names in
+   Press Start 2P's and Plex's licences are respected (JetBrains Mono: see below).
+   Each folder keeps its OFL.txt beside the font, and the build copies those into
+   the package.
+
+   font-display: block. A local file loads within a frame, so `block` never shows
+   blank text for long, where `swap` would paint one frame in the fallback face and
+   then jump - the flash this is meant to avoid. */
+
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./pressstart2p/PressStart2P-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Silkscreen';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./silkscreen/Silkscreen-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Silkscreen';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('./silkscreen/Silkscreen-Bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./ibmplexmono/IBMPlexMono-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url('./ibmplexmono/IBMPlexMono-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Jersey 10';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./jersey10/Jersey10-Regular.woff2') format('woff2');
+}
+
+/* google/fonts ships JetBrains Mono only as a variable font. These two are its
+   400 and 700 instances (fontTools instancer), the same two static weights the
+   Google link served, so a weight in between still resolves the way it did. The
+   family has no Reserved Font Name, so the instances keep its name. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./jetbrainsmono/JetBrainsMono-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('./jetbrainsmono/JetBrainsMono-Bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'VT323';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./vt323/VT323-Regular.woff2') format('woff2');
+}

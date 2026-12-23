@@ -1,0 +1,4 @@
+{
+  "case": "A Monitor launched by a helper, timeoutMs 300000: the producer's expiry event is queued in the parent and delivered in the helper; its output file's last line is [killed], written at the deadline. Claude Code writes [killed] at expiry and at TaskStop alike, so it is no expiry evidence.",
+  "output": { "name": "byury2sar.output", "text": "\n[killed]\n", "bornMs": 1797015426968, "mtimeMs": 1797015426970 }
+}

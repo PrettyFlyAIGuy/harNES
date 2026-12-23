@@ -1,0 +1,139 @@
+/* THE INTRO'S LOOK: always its own dark one, whatever theme the board has. Read only when it plays. */
+/* ONE SCALE. size() works out these from the window and sets them: --t text, --h heading, --l label, --b a button's height, --e the edge of a button or a box, --nav the bar's height.
+The windows of the words and the bar are on the picture's grid instead: --p. */
+@keyframes i-blink{75%{opacity:.35}}
+.intro{
+overflow:hidden;background:var(--bg);color:var(--text);font:var(--t)/1.42 var(--body);letter-spacing:normal;text-transform:none;user-select:none;-webkit-font-smoothing:auto;outline:0;color-scheme:dark;--t:21px;--h:43px;--l:20px;--b:62px;--e:3px;--nav:54px;--hs:1;
+--bg:#101010;--text:#dcdcdc;--dim:#bcbcbc;--line:#7c7c7c;--blue:#3cbcfc;--green:#58d854;--red:#f87858;--gold:#f8d878;
+--display:'Press Start 2P','Courier New',monospace;--label:'Silkscreen','Courier New',monospace;--body:'IBM Plex Mono',ui-monospace,monospace;--num:'Jersey 10',monospace;
+*{box-sizing:border-box}
+h1,h2,p,dl,dd,dt{margin:0;padding:0;font-weight:400}
+p,dd{text-wrap:pretty}
+/* Not to be seen: it widens what is cleared when words change. The pixel face stands one row out of its box, and that row stayed on screen. */
+&,button{text-shadow:0 0 4px transparent}
+img{display:block;image-rendering:pixelated}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;cursor:pointer}
+[data-i="canvas"]{position:absolute;left:0;top:0;image-rendering:pixelated}
+.layer{position:absolute;inset:0;will-change:transform;pointer-events:none}
+.layer button{pointer-events:auto}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+h2{font:var(--h)/1.3 var(--display)}
+.lab{font:var(--l)/1.25 var(--label);letter-spacing:.04em}
+/* ONE FAMILY OF BUTTONS: a solid face, a light and a dark edge, a hard shadow under it, pressed in on a click */
+.b{--f:#d0d0d6;--hi:#ffffff;--lo:#8c8c96;--un:#4c4c56;--ink:#101010;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:var(--b);padding:0 1.25em;margin-bottom:calc(var(--e)*2);
+font:var(--t)/1.15 var(--display);color:var(--ink);background:var(--f);white-space:nowrap;box-shadow:inset var(--e) var(--e) 0 var(--hi),inset calc(var(--e)*-1) calc(var(--e)*-1) 0 var(--lo),0 calc(var(--e)*2) 0 var(--un)}
+.b.gold{--f:#f8d878;--hi:#fff6cc;--lo:#c08c20;--un:#74500c}
+.b.quiet{--f:#3c3c46;--hi:#6c6c78;--lo:#24242a;--un:#000;--ink:#f0f0f0}
+.b.done{--f:#58d854;--hi:#c8f8c0;--lo:#1c8c20;--un:#0c4c10}
+.b:hover{--f:#ececf2}
+.b.gold:hover{--f:#ffe898}
+.b.quiet:hover{--f:#50505c}
+.b.done:hover{--f:#78e874}
+.b:active{transform:translateY(calc(var(--e)*2));box-shadow:inset var(--e) var(--e) 0 var(--lo),inset calc(var(--e)*-1) calc(var(--e)*-1) 0 var(--hi)}
+.b:focus-visible{outline:var(--e) solid #fff;outline-offset:var(--e)}
+.b:disabled{--f:#2c2c32;--hi:#3c3c44;--lo:#1c1c20;--un:#000;--ink:#8c8c94;cursor:default}
+.b.lt{font-family:var(--label);letter-spacing:.03em;padding:0 .9em}
+/* story and title */
+[data-i="story"]{position:absolute;left:0;right:0;text-align:center;font:var(--h)/1.5 var(--display);white-space:pre-line}
+[data-i="logo"]{position:absolute;left:50%;width:calc(48*var(--wn));margin-left:calc(-24*var(--wn))}
+[data-i="logo"] img{width:100%}
+[data-i="logo"] p{border-top:var(--wn) solid #f83800;margin-top:var(--wn);padding-top:calc(var(--wn)*1.4);text-align:center;font:calc(var(--wn)*2.35)/1 var(--display);letter-spacing:.2em;text-indent:.2em;white-space:nowrap}
+[data-i="start"]{position:absolute;left:50%;translate:-50% 0;font-size:calc(var(--t)*1.15)}
+.press span{animation:i-blink 1.07s steps(1,end) infinite}
+.version{position:absolute;left:0;right:0;text-align:center;font:var(--l)/1.25 var(--label);letter-spacing:.08em;color:var(--dim)}
+/* THE WORDS: one window, in the same place on every step, on the picture's own grid (--p is one of its pixels) */
+.hit{position:absolute;left:0;top:0;background:none}
+.hit:focus-visible{outline:var(--p) solid #fff}
+.say{position:absolute;left:calc(var(--p)*8);right:calc(var(--p)*8);bottom:calc(var(--p)*26);height:calc(var(--p)*var(--high));background:var(--bg);border:calc(var(--p)*2) solid var(--gold);z-index:5}
+[data-i="face"]{position:absolute;left:calc(var(--p)*(var(--in) - 2));top:calc(var(--p)*10);image-rendering:pixelated}
+.said{position:absolute;left:calc(var(--p)*var(--tx));right:calc(var(--p)*(var(--in) - 2));top:calc(var(--p)*11);bottom:calc(var(--p)*10);white-space:nowrap}
+.said h2{font:calc(var(--p)*16)/calc(var(--p)*21) var(--display);margin-bottom:calc(var(--p)*(var(--ls) - 19))}
+.said h2.thin{margin-left:calc(var(--p)*-2)}
+.said p{font:calc(var(--p)*56/3)/calc(var(--p)*var(--ls)) var(--num)}
+.said .cmd{display:flex;height:calc(var(--p)*var(--ls));margin-top:calc(var(--p)*(var(--ls) - 16));border:var(--p) solid var(--line);background:#000}
+.cmd code{flex:1;min-width:0;overflow:hidden;font:var(--sm)/calc(var(--p)*(var(--ls) - 2)) var(--num);color:#fff;padding-left:calc(var(--p)*6)}
+.said .acts{position:absolute;left:0;bottom:0;display:flex;gap:calc(var(--p)*8)}
+.said .b,[data-i="nav"] .b{font:calc(var(--p)*8)/1 var(--display);letter-spacing:0;--e:var(--p);height:calc(var(--p)*20);min-height:0;padding:var(--p) calc(var(--p)*10) 0;margin:0 0 calc(var(--p)*3);box-shadow:inset var(--p) var(--p) 0 var(--hi),inset calc(var(--p)*-1) calc(var(--p)*-1) 0 var(--lo),0 calc(var(--p)*3) 0 var(--un)}
+.said .b.gold::before{content:'';width:calc(var(--p)*7);height:calc(var(--p)*7);margin:calc(var(--p)*-1) calc(var(--p)*5) 0 calc(var(--p)*-2);background:#7a3c00;clip-path:polygon(0 0,14.3% 0,14.3% 14.3%,42.9% 14.3%,42.9% 28.6%,71.5% 28.6%,71.5% 42.9%,100% 42.9%,100% 57.2%,71.5% 57.2%,71.5% 71.5%,42.9% 71.5%,42.9% 85.8%,14.3% 85.8%,14.3% 100%,0 100%)}
+.said .b{gap:0}
+.said .three{gap:calc(var(--p)*4)}
+/* the longest row fits the smallest window without the little arrow: its first is gold all the same */
+.said .three .b{padding:var(--p) calc(var(--p)*5) 0}
+.said .three .b.gold::before{display:none}
+.said .b:active,.said .b.down{transform:translateY(calc(var(--p)*2));box-shadow:inset var(--p) var(--p) 0 var(--lo),inset calc(var(--p)*-1) calc(var(--p)*-1) 0 var(--hi),0 var(--p) 0 var(--un)}
+.said .cmd .b{height:auto;margin:0;padding:var(--p) calc(var(--p)*7) 0;box-shadow:none}
+/* a harNES terminal in place of that window, with the command already typed */
+[data-i="tty"]{position:absolute;left:calc(var(--p)*8);right:calc(var(--p)*8);bottom:calc(var(--p)*26);display:flex;flex-direction:column;background:var(--bg);border:var(--e) solid #fff;box-shadow:0 0 0 var(--e) #000,0 0 0 calc(var(--e)*2) var(--line);z-index:8}
+[data-i="tty"] h3{margin:0;font:400 var(--t)/1.3 var(--label);padding:.4em .7em;border-bottom:var(--e) solid var(--line);display:flex;justify-content:space-between;gap:1em;white-space:nowrap}
+[data-i="tty"] h3 span{color:var(--gold)}
+.tty-foot{display:flex;flex-direction:column;align-items:center;gap:calc(var(--t)*.35);padding:.6em .8em .6em}
+.tty-foot p{text-align:center;text-wrap:balance}
+.tty-foot .acts{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:calc(var(--t)*.4) calc(var(--t)*1.1);margin-top:0}
+.tty-foot .row{display:flex}
+.tty-line{font:var(--t)/1.35 var(--body);background:#000;color:#fff;padding:.25em .5em;overflow-wrap:anywhere;text-wrap:balance;text-align:center;user-select:text}
+/* the bar: the way back, the five steps, the way out */
+[data-i="nav"]{position:absolute;left:0;right:0;bottom:0;height:calc(var(--p)*20);z-index:6;background:var(--bg);border-top:var(--p) solid #4a4a4a}
+[data-i="nav"] .b{position:absolute;left:calc(var(--p)*5);top:calc(var(--p)*2);height:calc(var(--p)*13);padding:var(--p) calc(var(--p)*10) 0}
+[data-i="nav"] .b:last-child{left:auto;right:calc(var(--p)*5)}
+[data-i="marks"]{position:absolute;left:50%;top:calc(var(--p)*7);width:calc(var(--p)*61);margin-left:calc(var(--p)*-32)}
+[data-i="marks"] i{position:absolute;width:calc(var(--p)*5);height:calc(var(--p)*5);left:calc(var(--p)*14*var(--n));box-shadow:inset 0 0 0 var(--p) var(--line)}
+[data-i="marks"] i+i::before{content:'';position:absolute;left:calc(var(--p)*-6);top:calc(var(--p)*2);width:calc(var(--p)*4);height:var(--p);background:#4a4a4a}
+[data-i="marks"] .done{background:var(--gold);box-shadow:none}
+[data-i="marks"] .here{background:var(--gold);box-shadow:0 0 0 var(--p) var(--bg),0 0 0 calc(var(--p)*2) var(--gold)}
+[data-i="marks"] .here::before{left:calc(var(--p)*-7)!important}
+/* the app's own screens */
+.screen{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.ihud{flex:none;display:flex;height:calc(var(--l)*3.9);border-bottom:var(--e) solid var(--line);padding-left:calc(var(--l)*.6)}
+.ibrand{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.25em;padding-right:calc(var(--l)*.7);font-size:var(--l)}
+.ipill{border:var(--e) solid #f83800;border-radius:.8em;background:#000;padding:.35em .75em}
+.ipill img{width:5.6em}
+.ibrand p{font:var(--l)/1.05 var(--label);color:var(--dim);white-space:nowrap}
+[data-i="shelf"]{transform-origin:50% 50%;padding-bottom:var(--nav)}
+/* its framed box stands where the window of the words stood */
+.pick{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--t)*.5) calc(var(--p)*8) calc(var(--p)*6)}
+.phead{text-align:center}
+[data-i="count"]{width:fit-content;margin:0 auto}
+.phead h2{line-height:1.25}
+.idrawer{border:var(--e) solid var(--line);background:#1c1c1c;padding:calc(var(--t)*.9) calc(var(--t)*.5) calc(var(--t)*.5)}
+[data-i="carts"]{margin:0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--t)*.35) var(--cgap,12px)}
+.icart{width:var(--cw,116px);text-align:center;padding:calc(var(--e)*1.5) 0;position:relative}
+.icart svg,.fly svg{display:block;width:var(--art,86%);margin:0 auto;shape-rendering:crispEdges}
+.fly svg{width:100%}
+.icart span{display:block;margin-top:.3em;font:var(--l)/1.25 var(--label);color:var(--text);white-space:nowrap}
+.icart.cur{box-shadow:0 0 0 var(--e) var(--gold);background:#2c2c2c}
+.icart.cur span{color:var(--gold)}
+.icart:hover:not(.cur){background:#2c2c2c}
+.icart:focus-visible{outline:0}
+.detail{border:calc(var(--p)*2) solid var(--gold);padding:calc(var(--t)*.5) calc(var(--t)*.8) calc(var(--t)*.45);display:flex;flex-direction:column;gap:calc(var(--t)*.3)}
+/* what is said on these screens is said as in the window of the words */
+[data-i="count"],.detail p,.opt p,.replay,.tty-foot p{font:calc(var(--p)*56/3)/calc(var(--p)*var(--ls)) var(--num)}
+.detail .dtop{display:flex;gap:1em;align-items:baseline;white-space:nowrap}
+.detail .dtop .lab{font-size:calc(var(--t)*1.12);color:var(--gold)}
+.opens{display:flex;align-items:center;gap:calc(var(--t)*.6)}
+.opens .gold.main{margin-left:auto}
+.opens .lab{color:var(--dim)}
+[data-i="first"]{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;text-align:center;padding:calc(var(--t)*.2) calc(var(--p)*8)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--p)*8);width:100%}
+.opt{display:flex;flex-direction:column;align-items:center;gap:calc(var(--t)*var(--og,.5));padding:calc(var(--t)*var(--op,.9)) calc(var(--p)*2) calc(var(--t)*.55);border:var(--e) solid #3c3c44;cursor:pointer}
+.opt:hover{background:#18181c}
+.opt.on{border-color:var(--gold);background:#1c1c20}
+.opt h3{margin:0;font:400 calc(var(--t)*1.25)/1.2 var(--label);color:var(--text)}
+.opt.on h3{color:var(--gold)}
+.opt p{text-wrap:balance}
+.opt>.b{margin-top:calc(var(--t)*.35)}
+.opt .opens+.b{margin-top:auto}
+[data-i="first"] .opens:empty{display:none}
+.big{position:relative;width:var(--bw,234px)}
+.big svg{display:block;width:100%;shape-rendering:crispEdges}
+.big b,.fly b{position:absolute;left:42.3%;width:42.3%;top:57.5%;height:13%;display:flex;align-items:center;justify-content:center;font:400 max(16px,calc(var(--bw,234px)*.078))/1 var(--label);color:#101010;white-space:nowrap;overflow:hidden}
+.fly{position:absolute;left:0;top:0;transform-origin:0 0;z-index:6}
+/* the terminal's own screen */
+.tty-screen{background:#000;padding:.5em .6em;flex:1;min-height:0}
+.tty-screen .xterm{height:100%}
+.replay{color:var(--dim)}
+[data-i="line"]{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;background:#f8f8f8;z-index:8}
+/* too narrow for a sentence to a line: both share two lines evenly */
+@media(max-width:900px){.opt br{display:none}}
+@media(prefers-reduced-motion:reduce){.press span{animation:none}}
+}

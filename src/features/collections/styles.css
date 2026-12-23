@@ -1,0 +1,192 @@
+/* --- groups: sections of the rail. See core.ts and renderer.tsx. ---
+
+   THE HEADER IS A FILLED BAR: 28px, the text colour as its ground and the
+   ground as its ink, square, 12px label face. The same inverted pair works in
+   every palette, and on Handheld the shape carries it, not a hue. */
+.rail-section {
+  box-sizing: border-box; height: 28px; margin: 0; padding: 0 0 0 6px;
+  display: flex; align-items: center; gap: 8px; position: relative;
+  background: var(--hn-text); color: var(--hn-bg);
+  font-family: var(--hn-font-label); font-size: 12px; line-height: 1; letter-spacing: 1px; white-space: nowrap;
+}
+.rail-section-drop { flex-shrink: 0; }
+.rail-section-drop.armed:hover { outline: 2px solid var(--hn-selected); }
+.cg-toggle {
+  flex: 1 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; gap: 6px;
+  padding: 0; background: none; border: none; cursor: pointer; text-align: left;
+  font: inherit; letter-spacing: inherit; color: inherit;
+}
+/* Half a pixel up: the label face sits low in its line box (measured in the mock). */
+.cg-toggle > span, .cg-roll { position: relative; top: -0.5px; }
+.cg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; }
+.cg-count { flex: 0 0 auto; font-size: 10px; opacity: 0.7; }
+/* What a shut group hides (2 WORKING, then the merc mark and count), before ⋯. The name gives way, never these. */
+.cg-roll { flex: 0 0 auto; }
+.cg-mercs { display: inline-flex; align-items: center; gap: 4px; }
+.cg-mercs svg { flex: none; }
+.rail-section .sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.cg-more {
+  flex: 0 0 28px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer;
+}
+/* Inverted while its menu is open, so the menu reads as coming from it. */
+.cg-more.on { background: var(--hn-bg); color: var(--hn-text); box-shadow: inset 0 0 0 2px var(--hn-text); }
+/* Focus on a filled bar is drawn in the ground's colour, inset. */
+.rail-section button:focus-visible { outline: 2px solid var(--hn-bg); outline-offset: -4px; }
+.cg-more.on:focus-visible { outline-color: var(--hn-text); }
+.cg-actions {
+  position: absolute; z-index: 6; right: 0; top: 30px; min-width: 150px;
+  display: flex; flex-direction: column; padding: 2px 0;
+  background: var(--hn-bg); border: 2px solid var(--hn-text);
+}
+.cg-actions button {
+  height: 22px; padding: 0 10px; text-align: left; border: 0; background: none; cursor: pointer;
+  color: var(--hn-text); font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px; white-space: nowrap;
+}
+.cg-actions button:hover, .cg-actions button:focus-visible { background: var(--hn-text); color: var(--hn-bg); outline: none; }
+.cg-actions button.danger { color: var(--hn-danger-text); }
+.cg-actions button.danger:hover, .cg-actions button.danger:focus-visible { background: var(--hn-danger-text); color: var(--hn-bg); }
+.cg-actions button.confirm, .cg-actions button.confirm:hover { background: var(--hn-danger-text); color: var(--hn-bg); }
+.rail-section .cg-name-box {
+  flex: 1 1 auto; min-width: 0; height: 20px; margin-right: 0; padding: 0 4px;
+  font-family: var(--hn-font-label); font-size: 12px; letter-spacing: 1px;
+  color: var(--hn-text); background: var(--hn-bg); border: 0; outline: none; text-transform: uppercase;
+}
+
+/* MEMBERSHIP. A 2px line in the rail's left gutter (the list owns it, see
+   .rail-list), from under the header to the group's last card, so a card
+   scrolled far from its header still says it belongs to one. Drawn outside the
+   cards: no card is narrower or moved for it, and the duo bracket sits to its
+   right in the same gutter, clear of it. */
+.rail-members { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.rail-members::before {
+  content: ''; position: absolute; left: -11px; top: -10px; bottom: 0; width: 2px;
+  background: var(--hn-text); pointer-events: none;
+}
+
+/* UNGROUPED, in words, with a rule after it. Only where groups and loose cards
+   both exist. Holds its height (it used to shrink to nothing in the column). */
+.rail-section-rest { flex-shrink: 0; height: 16px; margin: 0; display: flex; align-items: center; gap: 6px; }
+.rail-section-rest-k { font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px; line-height: 1; color: var(--hn-text-dim); white-space: nowrap; }
+.rail-section-rest::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--hn-border); }
+
+/* The picker's new-group box (in the menu below). */
+.cg-name-box {
+  flex: 1 1 auto; min-width: 0; padding: 2px 4px; font-size: 11px; letter-spacing: 1px;
+  color: var(--hn-text); background: var(--hn-bg); border: 1px solid var(--hn-border); outline: none;
+  text-transform: uppercase;
+}
+.cg-name-box::placeholder { color: var(--hn-text-dim); }
+
+/* The control on a card, the star's twin: the rail's card corner places it,
+   left of the star, and shows it only when you reach for the card. */
+.rail .cg-pick {
+  width: 18px; height: 18px; box-sizing: border-box; display: grid; place-items: center;
+  font-size: 11px; line-height: 1; cursor: pointer;
+  border: 2px solid var(--hn-border); background: var(--hn-bg); color: var(--hn-text-dim);
+}
+.rail .cg-pick:hover, .rail .cg-pick.on { color: var(--hn-text); }
+
+.cg-scrim { position: fixed; inset: 0; z-index: 50; }
+.cg-menu {
+  position: fixed; display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  max-height: 60vh; overflow-y: auto;
+  background: var(--hn-bg); border: 1px solid var(--hn-border);
+}
+.cg-menu .cg-name-box { flex: 0 0 auto; }
+.cg-item {
+  padding: 3px 6px; background: none; border: none; cursor: pointer; text-align: left;
+  font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--hn-text-dim);
+}
+.cg-item:hover { color: var(--hn-text); }
+.cg-item.on { color: var(--hn-selected); }
+
+/* THE FOLDER OFFER, as a preview: one row per group it would make, under the
+   folder's real name (in the card text face, which has lowercase), and a
+   button that says how many it makes. */
+.cg-offer { flex-shrink: 0; border: 1px solid var(--hn-border); background: var(--hn-bg); font-family: var(--hn-font-label); letter-spacing: 1px; }
+.cg-offer-sum { height: 26px; display: flex; align-items: center; padding: 0 8px; font-size: 11px; color: var(--hn-text); border-bottom: 1px solid var(--hn-border); }
+.cg-offer-row { min-height: 20px; padding: 2px 8px; font-size: 12px; line-height: 16px; color: var(--hn-text);
+                font-family: var(--hn-font-terminal-active); letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; }
+.cg-offer-k { color: var(--hn-text); }
+.cg-offer-n { color: var(--hn-text-dim); }
+.cg-offer-btns { display: flex; gap: 6px; padding: 6px 8px 8px; }
+.cg-offer-btns button {
+  height: 22px; padding: 0 8px; font: inherit; font-size: 11px; letter-spacing: 1px; cursor: pointer;
+  background: none; color: var(--hn-text-dim); border: 1px solid var(--hn-border);
+}
+.cg-offer-btns button:hover { color: var(--hn-text); border-color: var(--hn-text); }
+.cg-offer-btns .cg-offer-yes { background: var(--hn-text); color: var(--hn-bg); border-color: var(--hn-text); }
+.cg-offer-btns .cg-offer-yes:hover { background: var(--hn-selected); border-color: var(--hn-selected); color: var(--hn-bg); }
+.cg-offer-btns button:focus-visible { outline: 2px solid var(--hn-selected); outline-offset: 1px; }
+
+/* --- managing groups: GROUPS ▾, the selection bar, drop targets ---------- */
+
+/* A bar a carried card is over: ringed in the accent, clear of the bar by the
+   ground's width, so it reads on Handheld where accent and bar are one ink. */
+.rail-section-drop.over > .rail-section { outline: 2px solid var(--hn-accent); outline-offset: 2px; }
+/* UNGROUPED takes a drop too: dropped there, cards leave their groups. */
+.rail-section-rest.over { outline: 2px dashed var(--hn-accent); outline-offset: 3px; }
+.rail-section-rest.over .rail-section-rest-k { color: var(--hn-accent); }
+/* A group made empty on purpose: a row to drop on, until it is filled. */
+.rail-section-empty { flex-shrink: 0; }
+.cg-empty {
+  box-sizing: border-box; height: 34px; display: grid; place-items: center;
+  border: 2px dashed var(--hn-border); color: var(--hn-text-dim);
+  font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px;
+}
+.rail-section-empty.over .cg-empty { border-color: var(--hn-accent); color: var(--hn-accent); }
+
+/* GROUPS ▾ in the head: the host's framed menu button (.rail-menu), filled while open. */
+.cg-hwrap { position: relative; display: inline-flex; }
+.cg-hmenu, .cg-selpop {
+  position: absolute; z-index: 20; display: flex; flex-direction: column; padding: 2px 0;
+  background: var(--hn-bg); border: 2px solid var(--hn-text); white-space: normal;
+}
+.cg-hmenu { right: 0; top: calc(100% + 6px); width: 248px; }
+.cg-hmenu > button, .cg-selpop > button, .cg-mrow > button, .cg-selbar > button {
+  font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px; white-space: nowrap; cursor: pointer;
+}
+.cg-hmenu > button, .cg-selpop > button {
+  height: 24px; padding: 0 10px; text-align: left; border: 0; background: none; color: var(--hn-text);
+  overflow: hidden; text-overflow: ellipsis;
+}
+.cg-hmenu > button:hover:not(:disabled), .cg-selpop > button:hover:not(:disabled) { background: var(--hn-text); color: var(--hn-bg); }
+.cg-hmenu > button:disabled, .cg-selpop > button:disabled { color: var(--hn-text-dim); opacity: 0.5; cursor: default; }
+.cg-hmenu > button.danger:not(:disabled) { color: var(--hn-danger-text); }
+.cg-hmenu > button.danger:hover:not(:disabled) { background: var(--hn-danger-text); color: var(--hn-bg); }
+.cg-hmenu > button.confirm, .cg-hmenu > button.confirm:hover { background: var(--hn-danger-text); color: var(--hn-bg); }
+.cg-mhead { padding: 6px 10px 2px; font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px; color: var(--hn-text); }
+.cg-mnote-in { display: block; margin-top: 4px; color: var(--hn-text-dim); }
+.cg-mnote { text-wrap: pretty; padding: 4px 10px 2px; font-family: var(--hn-font-label); font-size: 11px; letter-spacing: 1px; color: var(--hn-text-dim); }
+/* One line per folder, the folder's real name in the card text face, as the offer shows it. */
+.cg-mline { padding: 1px 10px; font-family: var(--hn-font-terminal-active); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.cg-mrow { display: flex; gap: 6px; padding: 6px 10px 8px; flex-wrap: wrap; }
+.cg-mrow > button, .cg-selbar > button {
+  height: 24px; padding: 0 8px; background: none; color: var(--hn-text); border: 2px solid var(--hn-text);
+}
+.cg-mrow > button.cg-fill, .cg-selbar > button.cg-fill { background: var(--hn-text); color: var(--hn-bg); }
+.cg-mrow > button:hover, .cg-selbar > button:hover { border-color: var(--hn-selected); }
+.cg-mrow > button.cg-fill:hover, .cg-selbar > button.cg-fill:hover { background: var(--hn-selected); border-color: var(--hn-selected); }
+.cg-hmenu .cg-new-name { margin: 6px 10px 0; height: 26px; font-family: var(--hn-font-label); font-size: 12px; border: 2px solid var(--hn-text); }
+
+/* THE SELECTION BAR, over the dock. */
+.cg-selbar {
+  box-sizing: border-box; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 6px 0; border-top: 2px solid var(--hn-accent);
+}
+.cg-selcount { flex: 1 1 auto; font-family: var(--hn-font-label); font-size: 12px; letter-spacing: 1px; color: var(--hn-text); white-space: nowrap; }
+.cg-selbar-naming .cg-new-name { flex: 1 1 100%; height: 26px; font-family: var(--hn-font-label); font-size: 12px; border: 2px solid var(--hn-text); }
+.cg-selbar-naming .cg-mrow { padding: 0; }
+.cg-selpop { left: 0; right: 0; bottom: calc(100% + 4px); max-height: 50vh; overflow-y: auto; }
+
+/* FOCUS, as everywhere: 2px of accent. */
+.cg-hmenu button:focus-visible, .cg-selpop button:focus-visible, .cg-selbar button:focus-visible,
+.cg-mrow button:focus-visible { outline: 2px solid var(--hn-accent); outline-offset: -2px; }
+.cg-new-name:focus-visible, .cg-new-name:focus { outline: 2px solid var(--hn-accent); outline-offset: 1px; }
+
+/* HANDHELD: the group a card is in, filled (renderer/styles.css), and a bar's count in full. */
+:root[data-system="gb-01"] .cg-item.on { background: var(--hn-text); color: var(--hn-bg); }
+:root[data-system="gb-01"] .cg-count { opacity: 1; }

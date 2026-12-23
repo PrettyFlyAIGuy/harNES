@@ -1,0 +1,61 @@
+/* --- files: a flagged card's reading, and leftovers in the quest log. See files.ts and
+   files-renderer.tsx. --- */
+
+/* A FLAGGED PANE: its reading in place of the card's preview line. The word
+   takes the warning's colour (amber, red from 75%); the number stays in ink. */
+.files-climb { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; font-size: 11px; letter-spacing: 1px; }
+.files-climb-word { color: var(--hn-idle); overflow: hidden; text-overflow: ellipsis; }
+.files-climb.lvl-over .files-climb-word { color: var(--hn-danger-text); }
+.files-climb-n { flex: none; color: var(--hn-text); }
+
+/* LEFTOVERS, a utility row under NEEDS ATTENTION. */
+.files-left-ask { color: var(--hn-danger-text); white-space: nowrap; }
+.files-left-meta { display: flex; gap: 8px; white-space: nowrap; }
+.files-left-fds { font-size: 13px; letter-spacing: 1px; color: var(--hn-text); white-space: nowrap; }
+/* ONE ROW: END ALL, LIST, KEEP RUNNING. It never wraps; the words are set a
+   little tighter than the rail's others so all three fit. */
+.files-left-acts { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; }
+.files-end {
+  flex: none; min-height: 20px; padding: 2px 6px; cursor: pointer;
+  font-size: 13px; line-height: 16px; letter-spacing: 1px; background: none;
+  color: var(--hn-danger-text); border: 2px solid var(--hn-danger-text);
+}
+.files-end:hover:not(:disabled) { background: var(--hn-danger-text); color: var(--hn-bg); }
+/* ARMED: the danger fill the pointer gives it already; CONFIRM and the question in the heading tell them apart.
+   The brighter red was 3.7:1 under its word on LIGHT (test/armedButtons.test.ts). */
+.files-end.confirm, .files-end.confirm:hover:not(:disabled) {
+  background: var(--hn-danger-text); border-color: var(--hn-danger-text); color: var(--hn-bg);
+}
+.files-end:disabled { opacity: 0.5; cursor: default; }
+/* END ALL and CONFIRM share one cell, so the button is as wide as the wider in both states. */
+.files-armword { display: inline-grid; }
+.files-armword > span { grid-area: 1 / 1; }
+.files-armword > .off { visibility: hidden; }
+/* The rail's text-action metrics. */
+.files-word {
+  min-height: 20px; padding: 2px 4px; background: none; border: 0; cursor: pointer;
+  font-size: 13px; line-height: 16px; letter-spacing: 0; color: var(--hn-ink-small); white-space: nowrap;
+}
+.files-word:hover { color: var(--hn-text); }
+.files-list-btn { text-align: left; }
+.files-end:focus-visible, .files-word:focus-visible { outline: 2px solid var(--hn-accent); outline-offset: 2px; }
+.files-left-note { font-size: 11px; letter-spacing: 1px; color: var(--hn-text-dim); }
+.files-left-detail { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.files-left-term {
+  font-family: var(--hn-font-terminal-active, var(--hn-font-body)); font-size: 12px; color: var(--hn-text);
+  overflow-wrap: anywhere;
+}
+.files-left-term.dim { color: var(--hn-text-dim); }
+.files-left-k { font-size: 11px; letter-spacing: 1px; color: var(--hn-ink-small); }
+.files-left-why { font-family: var(--hn-font-terminal-active, var(--hn-font-body)); font-size: 12px; color: var(--hn-text-dim); text-wrap: pretty; }
+.files-left-detail > .qcard-more { padding: 6px 0; }
+.files-left-list { display: flex; flex-direction: column; }
+.files-left-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) 40px 44px; gap: 6px; align-items: baseline; padding: 2px 0; }
+.files-left-head { font-size: 10px; letter-spacing: 1px; color: var(--hn-ink-small); }
+.files-left-head > span:nth-child(n + 3) { text-align: right; }
+.files-left-pid, .files-left-name {
+  font-family: var(--hn-font-terminal-active, var(--hn-font-body)); font-size: 11px; color: var(--hn-text-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.files-left-name { color: var(--hn-text); }
+.files-left-n { font-size: 11px; letter-spacing: 1px; color: var(--hn-text-dim); text-align: right; white-space: nowrap; }

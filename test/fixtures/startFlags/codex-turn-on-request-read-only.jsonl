@@ -1,0 +1,1 @@
+{"timestamp":"2026-12-05T20:13:07.873Z","type":"turn_context","payload":{"approval_policy":"on-request","sandbox_policy":{"type":"read-only"},"model":"gpt-6.2-astra","effort":"medium","cwd":"/Users/someone/project","turn_id":"turn-1"}}

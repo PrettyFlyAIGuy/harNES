@@ -1,0 +1,22 @@
+node_modules/
+dist/
+dist-electron/
+release/
+coverage/
+.DS_Store
+*.log
+
+# Python bytecode from the helper scripts.
+__pycache__/
+*.pyc
+
+# Editor and tool caches.
+.vscode/
+.idea/
+*.tsbuildinfo
+.vitest-cache/
+
+# Secrets and local agent state.
+.env*
+.claude/
+CLAUDE.local.md

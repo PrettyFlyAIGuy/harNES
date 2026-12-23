@@ -1,0 +1,10 @@
+/* Background shells on the party card. The quest log's rows are the host's
+   utility rows (.q-util in the host sheet); only the card's pieces live here. */
+
+/* THE MERC CHIP'S PLACE AND SHAPE, at the end of the status row before the
+   merc counter, in the dim text: a count of commands still running is worth
+   knowing, not worth a colour (colour on a card is for state). */
+.merc-chip.shell-chip { color: var(--hn-text-dim); }
+
+/* The band's line per running shell is the host's .camp-band, shared with
+   every camp that draws one. */

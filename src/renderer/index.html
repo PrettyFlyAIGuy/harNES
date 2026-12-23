@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>harNES</title>
+  <!-- THE RENDERER LOADS NOTHING FROM THE NETWORK. The fonts ship with the app
+       (fonts/fonts.css), and this policy keeps it that way: no script, style, font
+       or image from a remote origin, whatever a later edit links.
+       style-src 'unsafe-inline': xterm writes <style> elements and the board sets
+       inline styles; neither can fetch past font-src/img-src.
+       img-src/media-src data: blob: - the sprite packs are data: URLs, and
+       recoloured mercs are drawn to a canvas and read back as data: URLs.
+       font-src data: - Vite inlines a small asset as a data: URL.
+       `npm run dev` loosens script-src and connect-src for its own localhost
+       server (vite.config.ts, devServerPolicy); the build ships this as written. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="./main.tsx"></script>
+</body>
+</html>

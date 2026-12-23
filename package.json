@@ -1,0 +1,74 @@
+{
+  "name": "harnes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A free 8-bit AI agent console for Apple silicon Macs: lead your coding agents as a party and see at a glance which one needs you.",
+  "license": "SEE LICENSE IN LICENSING.md",
+  "homepage": "https://harnes.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PrettyFlyAIGuy/harNES.git"
+  },
+  "bugs": {
+    "url": "https://github.com/PrettyFlyAIGuy/harNES/issues"
+  },
+  "type": "module",
+  "main": "dist-electron/main/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "demo": "HARNES_DEMO=1 npm run build && HARNES_DEMO=1 npx electron .",
+    "build": "npm run typecheck && node scripts/notices.mjs && vite build",
+    "package": "npm run build && electron-builder --mac && ./scripts/sign-app.sh",
+    "install:app": "npm run package && rm -rf /Applications/harNES.app && cp -R \"release/mac-arm64/harNES.app\" /Applications/",
+    "postinstall": "node scripts/native-sqlite.mjs --soft",
+    "rebuild": "electron-rebuild -f -o node-pty && node scripts/native-sqlite.mjs",
+    "pretest": "node scripts/native-sqlite.mjs --soft",
+    "typecheck": "npm run typecheck:renderer && npm run typecheck:main",
+    "typecheck:renderer": "tsc -p tsconfig.json --noEmit",
+    "typecheck:main": "tsc -p tsconfig.main.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cov": "vitest run --coverage",
+    "lint:boundaries": "depcruise src --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known.json --no-progress",
+    "verify": "npm run typecheck && npm run lint:boundaries && npm run test",
+    "verify:agents": "npx --yes tsx scripts/verify-agents.ts",
+    "smoke": "node scripts/smoke.mjs --board plain && node scripts/smoke.mjs --board duos && node scripts/smoke.mjs --board collections",
+    "gate": "npm run verify && npm run build && npm run smoke && npm run check:removal",
+    "perf": "node scripts/perf.mjs",
+    "check:removal": "node scripts/check-removal.mjs summons && node scripts/check-removal.mjs collections && node scripts/check-removal.mjs load && node scripts/check-removal.mjs topic && node scripts/check-removal.mjs hired && node scripts/check-removal.mjs shells && node scripts/check-removal.mjs warm && node scripts/check-removal.mjs sound && node scripts/check-removal.mjs intro && node scripts/check-removal.mjs chats"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.7.1",
+    "@types/node": "^22.20.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@vitest/coverage-v8": "^2.1.8",
+    "dependency-cruiser": "^16.10.4",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "postcss": "^8.5.26",
+    "typescript": "^5.7.3",
+    "vite": "^6.4.6",
+    "vite-plugin-electron": "^0.28.8",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/addon-web-links": "^0.11.0",
+    "@xterm/xterm": "^5.5.0",
+    "better-sqlite3": "12.11.1",
+    "fzstd": "0.1.1",
+    "node-pty": "^1.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^4.5.5"
+  },
+  "author": "PrettyFlyAIGuy",
+  "overrides": {
+    "vite": "$vite"
+  }
+}

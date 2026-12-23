@@ -1,0 +1,319 @@
+{
+ "about": "What Claude Code 2.1.355 and Codex 0.179.0 draw when they ask something, and when they do not, at four widths (recorded 2026-12-22 in empty homes, signed out, against a local server; nothing sent). Blank lines left out, the folder renamed.",
+ "asks": [
+  {
+   "agent": "claude",
+   "what": "may this folder be trusted",
+   "cols": 100,
+   "screen": "────────────────────────────────────────────────────────────────────────────────────────────────────\n Trust this folder?\n /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-claude-trust-100\n Files here can run code without asking. Learn more: https://code.claude.com/docs/en/permissions\n ❯ No, exit\n   Yes, I trust this folder\n enter to confirm · esc to cancel"
+  },
+  {
+   "agent": "claude",
+   "what": "the first start",
+   "cols": 100,
+   "screen": "Welcome to Claude Code v2.1.355\n..........................................................\n     *                                       █████▓▓░\n                                 *         ███▓░     ░░\n            ░░░░░░                        ███▓░\n    ░░░   ░░░░░░░░░░                      ███▓░\n   ░░░░░░░░░░░░░░░░░░░    *                ██▓░░      ▓\n                                             ░▓▓███▓▓░\n *                                 ░░░░\n                                 ░░░░░░░░\n                               ░░░░░░░░░░░░░░░░\n                                                      *\n      ▗ ▗     ▖ ▖                       *\n                      *\n.......         ..........................................\n Let's get started.\n Choose the text style that looks best with your terminal\n To change this later, run /theme\n ❯ ✔ Auto (match terminal)\n     Dark mode\n     Light mode\n     Dark mode (colorblind-friendly)\n     Light mode (colorblind-friendly)\n     Dark mode (ANSI colors only)\n     Light mode (ANSI colors only)\n ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n  1  function greet() {\n  2 -  console.log(\"Hello, World!\");\n  2 +  console.log(\"Hello, Claude!\");\n  3  }\n ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n ↑/↓ to navigate · enter to continue · ctrl+t to disable highlighting"
+  },
+  {
+   "agent": "claude",
+   "what": "how to sign in",
+   "cols": 100,
+   "screen": "Welcome to Claude Code v2.1.355\n..........................................................\n     *                                       █████▓▓░\n                                 *         ███▓░     ░░\n            ░░░░░░                        ███▓░\n    ░░░   ░░░░░░░░░░                      ███▓░\n   ░░░░░░░░░░░░░░░░░░░    *                ██▓░░      ▓\n                                             ░▓▓███▓▓░\n *                                 ░░░░\n                                 ░░░░░░░░\n                               ░░░░░░░░░░░░░░░░\n                                                      *\n      ▗ ▗     ▖ ▖                       *\n                      *\n.......         ..........................................\n Claude Code can be used with your Claude subscription or billed based on API usage through your\n Console account.\n Select login method:\n ❯ 1. Claude account with subscription · Individual, Team, or Enterprise\n   2. Anthropic Console account · API usage billing\n   3. 3rd-party platform · Bedrock, Microsoft Foundry, Google Vertex AI"
+  },
+  {
+   "agent": "claude",
+   "what": "may this command run",
+   "cols": 100,
+   "screen": "▗ ▗   ▖ ▖  Claude Code v2.1.355\n           Opus 5.6 · API Usage Billing\n ▘▘   ▝▝   /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-claude-ask-100\n❯ count the ferns\n  Building the site again from a clean cache\n  ⎿  $ rm -rf build/cache && npm run build -- --mode production\n────────────────────────────────────────────────────────────────────────────────────────────────────\n Bash command\n Build the site again from a clean cache\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n rm -rf build/cache && npm run build -- --mode production\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for rm -rf build/cache and npm run * commands in\n      /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-claude-ask-100\n   3. Yes, and switch to auto mode · auto mode handles these prompts for you\n   4. No\n tab to amend · esc to cancel"
+  },
+  {
+   "agent": "claude",
+   "what": "may this folder be trusted",
+   "cols": 54,
+   "screen": "──────────────────────────────────────────────────────\n Trust this folder?\n │ /Users/player/fern-and-moss-fern-and-moss-fern-and\n │ -moss-fern-and-mo/sq-claude-trust-54\n Files here can run code without asking. Learn more\n ❯ No, exit\n   Yes, I trust this folder\n enter to confirm · esc to cancel"
+  },
+  {
+   "agent": "claude",
+   "what": "the first start",
+   "cols": 54,
+   "screen": "Welcome to Claude Code v2.1.355\n Let's get started.\n Choose the text style that looks best with your\n terminal\n To change this later, run /theme\n ❯ ✔ Auto (match terminal)\n     Dark mode\n     Light mode\n     Dark mode (colorblind-friendly)\n     Light mode (colorblind-friendly)\n     Dark mode (ANSI colors only)\n     Light mode (ANSI colors only)\n ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n  1  function greet() {\n  2 -  console.log(\"Hello, World!\");\n  2 +  console.log(\"Hello, Claude!\");\n  3  }\n ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n enter to continue · ctrl+t to disable highlighting"
+  },
+  {
+   "agent": "claude",
+   "what": "how to sign in",
+   "cols": 54,
+   "screen": "Welcome to Claude Code v2.1.355\n Claude Code can be used with your Claude subscription\n or billed based on API usage through your Console\n account.\n Select login method:\n ❯ 1. Claude account with subscription · Individual,\n      Team, or Enterprise\n   2. Anthropic Console account · API usage billing\n   3. 3rd-party platform · Bedrock, Microsoft Foundry,\n      Google Vertex AI"
+  },
+  {
+   "agent": "claude",
+   "what": "may this command run",
+   "cols": 54,
+   "screen": "▗ ▗   ▖ ▖  Claude Code v2.1.355\n           Opus 5.6 · API Usage Billing\n ▘▘   ▝▝   /…/fern-garden/fresh/sq-claude-ask-54\n❯ count the ferns\n  Building the site again from a clean cache\n  ⎿  $ rm -rf build/cache && npm run build -- --mode\n     production\n──────────────────────────────────────────────────────\n Bash command\n Build the site again from a clean cache\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n rm -rf build/cache && npm run build -- --mode\n  production\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for rm -rf build/cache\n      and npm run * commands in\n      /Users/player/fern-and-moss-fern-and-moss-fern-\n      and-moss-fern-and-mo/sq-claude-ask-54\n   3. Yes, and switch to auto mode · auto mode\n      handles these prompts for you\n   4. No\n tab to amend · esc to cancel"
+  },
+  {
+   "agent": "claude",
+   "what": "may this folder be trusted",
+   "cols": 31,
+   "screen": "───────────────────────────────\n Trust this folder?\n │ /Users/player/fern-and-moss\n │ -fern-and-moss-fern-and-mos\n │ s-fern-and-mo/sq-claude-tru\n │ st-31\n Files here can run code\n without asking.\n Learn more\n ❯ No, exit\n   Yes, I trust this folder\n enter to confirm · esc to\n cancel"
+  },
+  {
+   "agent": "claude",
+   "what": "the first start",
+   "cols": 31,
+   "screen": "Welcome to Claude Code v2.1.355\n Let's get started.\n Choose the text style that\n looks best with your terminal\n To change this later, run\n /theme\n ❯ ✔ Auto (match terminal)\n     Dark mode\n     Light mode\n     Dark mode (colorblind-fr…\n     Light mode (colorblind-f…\n     Dark mode (ANSI colors o…\n     Light mode (ANSI colors …\n ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n  1  function greet() {\n  2 -  console.log(\"Hello, W\n    -orld!\");\n  2 +  console.log(\"Hello, C\n    +laude!\");\n  3  }\n ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n enter to continue · ctrl+t to\n disable highlighting"
+  },
+  {
+   "agent": "claude",
+   "what": "how to sign in",
+   "cols": 31,
+   "screen": "Welcome to Claude Code v2.1.355\n Claude Code can be used with\n your Claude subscription or\n billed based on API usage\n through your Console account.\n Select login method:\n ❯ 1. Claude account with\n      subscription ·\n      Individual, Team, or\n      Enterprise\n   2. Anthropic Console account\n      · API usage billing\n   3. 3rd-party platform ·\n      Bedrock, Microsoft\n      Foundry, Google Vertex AI"
+  },
+  {
+   "agent": "claude",
+   "what": "may this command run",
+   "cols": 31,
+   "screen": "  a clean cache\n  ⎿  $ rm -rf build/cache &&\n     npm run build -- --mode\n     production\n───────────────────────────────\n Bash command\n Build the site again from a\n clean cache\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n rm -rf build/cache && npm run\n  build -- --mode production\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again\n      for rm -rf build/cache\n      and npm run * commands\n      in /Users/player/fern-an\n      d-moss-fern-and-moss-fer\n      n-and-moss-fern-and-mo/s\n      q-claude-ask-31\n   3. Yes, and switch to auto\n      mode · auto mode handles\n      these prompts for you\n   4. No\n tab to amend · esc to cancel"
+  },
+  {
+   "agent": "claude",
+   "what": "may this folder be trusted",
+   "cols": 18,
+   "screen": "──────────────────\n Trust this\n folder?\n │ /Users/player/\n │ fern-and-moss-\n │ fern-and-moss-\n │ fern-and-moss-\n │ fern-and-mo/sq\n │ -claude-trust-\n │ 18\n Files here can\n run code without\n asking.\n Learn more\n ❯ No, exit\n   Yes, I trust\n   this folder\n enter to confirm\n · esc to cancel"
+  },
+  {
+   "agent": "claude",
+   "what": "the first start",
+   "cols": 18,
+   "screen": " Choose the text\n style that looks\n best with your\n terminal\n To change this\n later, run\n /theme\n ❯ ✔ Auto (match…\n ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n  1  function g\n     reet() {\n  2 -  console.\n    -log(\"Hello\n    -, World!\")\n    -;\n  2 +  console.\n    +log(\"Hello\n    +, Claude!\"\n    +);\n  3  }\n ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n enter to\n continue ·\n ctrl+t to\n disable\n highlighting"
+  },
+  {
+   "agent": "claude",
+   "what": "how to sign in",
+   "cols": 18,
+   "screen": " subscription or\n billed based on\n API usage through\n your Console\n account.\n Select login\n method:\n ❯ 1. Claude\n      account with\n      subscription\n      ·\n      Individual,\n      Team, or\n      Enterprise\n   2. Anthropic\n      Console\n      account ·\n      API usage\n      billing\n   3. 3rd-party\n      platform ·\n      Bedrock,\n      Microsoft\n      Foundry,\n      Google\n      Vertex AI"
+  },
+  {
+   "agent": "claude",
+   "what": "may this command run",
+   "cols": 18,
+   "screen": " proceed?\n ❯ 1. Yes\n   2. Yes, and\n      don't ask\n      again for\n      rm -rf\n      build/cache\n      and npm\n      run *\n      commands in\n      /Users/pla\n      yer/fern-an\n      d-moss-fern\n      -and-moss-f\n      ern-and-mos\n      s-fern-and-\n      mo/sq-claud\n      e-ask-18\n   3. Yes, and\n      switch to\n      auto mode ·\n      auto mode\n      handles\n      these\n      prompts for\n      you\n   4. No\n ↑ 15 more lines\n tab to amend ·\n esc to cancel"
+  },
+  {
+   "agent": "codex",
+   "what": "may this folder be trusted",
+   "cols": 100,
+   "screen": "  Folder access\n  /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-codex-trust-100\n  Trust this folder? Codex can read, edit, and run files here, subject to your permission\n  settings. Folder settings can run code automatically, even without a model request. Continue\n  only if you trust these files. Your trust decision will be saved.\n› 1. Trust and continue\n  2. Back to Agent Command Center\n  enter continue · esc back · ⌃c quit"
+  },
+  {
+   "agent": "codex",
+   "what": "the first start",
+   "cols": 100,
+   "screen": "  Welcome to Codex, OpenAI's command-line coding agent\n  Choose how you want to use Codex.\n> 1. Sign in with ChatGPT\n     Usage included with Plus, Pro, Business, and Enterprise plans\n  2. Sign in with Device Code\n     Sign in from another device with a one-time code\n  3. Sign in another way\n     Use an API key or another provider\n  Press enter to continue"
+  },
+  {
+   "agent": "codex",
+   "what": "may this command run",
+   "cols": 100,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-codex-ask-100\n› count the ferns\n    ▸ Running rm -rf build/cache && npm run build -- --mode production\n  Would you like to run the following command?\n  Environment: local\n  Reason: May I build the site again from a clean cache?\n  $ rm -rf build/cache && npm run build -- --mode production\n› 1. Yes, proceed (y)\n  2. Yes, and don't ask again for commands that start with `rm -rf build/cache` (p)\n  3. No, and tell Codex what to do differently (esc)\n  Press enter to confirm or esc to cancel"
+  },
+  {
+   "agent": "codex",
+   "what": "may this folder be trusted",
+   "cols": 54,
+   "screen": "  Folder access\n  /Users/player/fern-and-moss-fern-and-moss-fern-and\n  -moss-fern-and-mo/sq-codex-trust-54\n  Trust this folder? Codex can read, edit, and run\n  files here, subject to your permission settings.\n  Folder settings can run code automatically, even\n  without a model request. Continue only if you\n  trust these files. Your trust decision will be\n  saved.\n› 1. Trust and continue\n  2. Back to Agent Command Center\n  enter continue · esc back · ⌃c quit"
+  },
+  {
+   "agent": "codex",
+   "what": "the first start",
+   "cols": 54,
+   "screen": "  Welcome to Codex, OpenAI's command-line coding agent\n  Choose how you want to use Codex.\n> 1. Sign in with ChatGPT\n     Usage included with Plus, Pro, Business, and\nEnterprise plans\n  2. Sign in with Device Code\n     Sign in from another device with a one-time code\n  3. Sign in another way\n     Use an API key or another provider\n  Press enter to continue"
+  },
+  {
+   "agent": "codex",
+   "what": "may this command run",
+   "cols": 54,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     /Users/games/fern-moss-/s/…/fresh/sq-codex-ask-54\n› count the ferns\n    ▸ Running rm -rf build/cache && npm run build -- -\n  Would you like to run the following command?\n  Environment: local\n  Reason: May I build the site again from a clean\n  cache?\n  $ rm -rf build/cache && npm run build -- --mode\n  production\n› 1. Yes, proceed (y)\n  2. Yes, and don't ask again for commands that start\n     with `rm -rf build/cache` (p)\n  3. No, and tell Codex what to do differently (esc)\n  Press enter to confirm or esc to cancel"
+  },
+  {
+   "agent": "codex",
+   "what": "may this folder be trusted",
+   "cols": 31,
+   "screen": "  Folder access\n  /Users/player/fern-and-moss\n  -fern-and-moss-fern-and-mos\n  s-fern-and-mo/sq-codex-trus\n  t-31\n  Trust this folder? Codex\n  can read, edit, and run\n  files here, subject to your\n  permission settings. Folder\n  settings can run code\n  automatically, even without\n  a model request. Continue\n  only if you trust these\n  files. Your trust decision\n  will be saved.\n› 1. Trust and continue\n  2. Back to Agent Command\n     Center\n  enter continue · esc back"
+  },
+  {
+   "agent": "codex",
+   "what": "the first start",
+   "cols": 31,
+   "screen": "  Welcome to Codex, OpenAI's\ncommand-line coding agent\n  Choose how you want to use\nCodex.\n> 1. Sign in with ChatGPT\n     Usage included with Plus,\nPro, Business, and Enterprise\nplans\n  2. Sign in with Device Code\n     Sign in from another\ndevice with a one-time code\n  3. Sign in another way\n     Use an API key or another\nprovider\n  Press enter to continue"
+  },
+  {
+   "agent": "codex",
+   "what": "may this command run",
+   "cols": 31,
+   "screen": "› count the ferns\n    ▸ Running rm -rf build/cach\n  Would you like to run the\n  following command?\n  Environment: local\n  Reason: May I build the\n  site again from a clean\n  cache?\n  $ rm -rf build/cache && npm\n  run build -- --mode\n  production\n› 1. Yes, proceed (y)\n  2. Yes, and don't ask again\n     for commands that start\n     with `rm -rf build/cache`\n     (p)\n  3. No, and tell Codex what to\n     do differently (esc)\n  Press enter to confirm or esc\n  to cancel"
+  },
+  {
+   "agent": "codex",
+   "what": "may this folder be trusted",
+   "cols": 18,
+   "screen": "  Folder access\n  /private/…/…18\n  Trust this\n  folder? Codex\n  can read,\n  edit, and run\n  files here,\n  subject to\n  your\n  permission\n  settings.\n  Folder\n  settings can\n  run code\n  automatically,\n  even without a\n  model request.\n  Continue only\n  if you trust\n  these files.\n  Your trust\n  decision will\n  be saved.\n› 1. Trust and\n     continue\n  2. Back to Agent\n     Command\n     Center\n  enter continue\n  · esc back"
+  },
+  {
+   "agent": "codex",
+   "what": "the first start",
+   "cols": 18,
+   "screen": "  Welcome to\nCodex, OpenAI's\ncommand-line\ncoding agent\n  Choose how you\nwant to use Codex.\n> 1. Sign in with\nChatGPT\n  2. Sign in with\nDevice Code\n  3. Sign in\nanother way\n  Press enter to\ncontinue"
+  },
+  {
+   "agent": "codex",
+   "what": "may this command run",
+   "cols": 18,
+   "screen": "  Would you like\n  to run the\n  following\n  command?\n  Environment:\n  local\n  Reason: May I\n  build the site\n  again from a\n  clean cache?\n  $ rm -rf\n  build/cache &&\n  npm run build\n  -- --mode\n  production\n› 1. Yes, proceed\n     (y)\n  2. Yes, and\n     don't ask\n     again for\n↓\n  Press enter to\n  confirm or esc\n  to cancel"
+  }
+ ],
+ "quiet": [
+  {
+   "agent": "claude",
+   "what": "at its empty prompt",
+   "cols": 100,
+   "screen": "▗ ▗   ▖ ▖  Claude Code v2.1.355\n           Opus 5.6 · API Usage Billing\n ▘▘   ▝▝   /…/tmp/fern-moss-/s/123456789012/greenhouse/fern-garden/fresh/sq-claude-work-100\n                                                                                ◐ medium · /effort\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  ⏸ manual mode on · ? for shortcuts · ← for agents"
+  },
+  {
+   "agent": "claude",
+   "what": "at work",
+   "cols": 100,
+   "screen": "▗ ▗   ▖ ▖  Claude Code v2.1.355\n           Opus 5.6 · API Usage Billing\n ▘▘   ▝▝   /…/tmp/fern-moss-/s/123456789012/greenhouse/fern-garden/fresh/sq-claude-work-100\n❯ count the moss\n✳ Creating…\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  ⏸ manual mode on · esc to interrupt"
+  },
+  {
+   "agent": "claude",
+   "what": "a draft while it works",
+   "cols": 100,
+   "screen": "▗ ▗   ▖ ▖  Claude Code v2.1.355\n           Opus 5.6 · API Usage Billing\n ▘▘   ▝▝   /…/tmp/fern-moss-/s/123456789012/greenhouse/fern-garden/fresh/sq-claude-work-100\n❯ count the moss\n✳ Creating…\n────────────────────────────────────────────────────────────────────────────────────────────────────\n❯ and then the lichen on the north wall\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  ⏸ manual mode on"
+  },
+  {
+   "agent": "claude",
+   "what": "at its empty prompt",
+   "cols": 54,
+   "screen": "▗ ▗   ▖ ▖  Claude Code v2.1.355\n           Opus 5.6 · API Usage Billing\n ▘▘   ▝▝   /…/fern-garden/fresh/sq-claude-work-54\n                                  ◐ medium · /effort\n──────────────────────────────────────────────────────\n❯\n──────────────────────────────────────────────────────\n  ⏸ manual mode on · ? for shortcuts · ← for agents"
+  },
+  {
+   "agent": "claude",
+   "what": "at work",
+   "cols": 54,
+   "screen": "▗ ▗   ▖ ▖  Claude Code v2.1.355\n           Opus 5.6 · API Usage Billing\n ▘▘   ▝▝   /…/fern-garden/fresh/sq-claude-work-54\n❯ count the moss\n✶ Moonwalking…\n──────────────────────────────────────────────────────\n❯\n──────────────────────────────────────────────────────\n  ⏸ manual mode on · esc to interrupt"
+  },
+  {
+   "agent": "claude",
+   "what": "a draft while it works",
+   "cols": 54,
+   "screen": "▗ ▗   ▖ ▖  Claude Code v2.1.355\n           Opus 5.6 · API Usage Billing\n ▘▘   ▝▝   /…/fern-garden/fresh/sq-claude-work-54\n❯ count the moss\n✶ Moonwalking…\n──────────────────────────────────────────────────────\n❯ and then the lichen on the north wall\n──────────────────────────────────────────────────────\n  ⏸ manual mode on"
+  },
+  {
+   "agent": "claude",
+   "what": "at its empty prompt",
+   "cols": 31,
+   "screen": "           Claude Code v2.1.355\n▗ ▗   ▖ ▖  Opus 5.6\n           API Usage Billing\n ▘▘   ▝▝   /…/sq-claude-work-31\n           ◐ medium · /effort\n───────────────────────────────\n❯\n───────────────────────────────\n  ⏸ manual mode on · ? for s…"
+  },
+  {
+   "agent": "claude",
+   "what": "at work",
+   "cols": 31,
+   "screen": "           Claude Code v2.1.355\n▗ ▗   ▖ ▖  Opus 5.6\n           API Usage Billing\n ▘▘   ▝▝   /…/sq-claude-work-31\n❯ count the moss\n✻ Baking…\n───────────────────────────────\n❯\n───────────────────────────────\n  ⏸ manual mode on · esc to …"
+  },
+  {
+   "agent": "claude",
+   "what": "a draft while it works",
+   "cols": 31,
+   "screen": "           Claude Code v2.1.355\n▗ ▗   ▖ ▖  Opus 5.6\n           API Usage Billing\n ▘▘   ▝▝   /…/sq-claude-work-31\n❯ count the moss\n✶ Baking…\n───────────────────────────────\n❯ and then the lichen on the\n  north wall\n───────────────────────────────\n  ⏸ manual mode on"
+  },
+  {
+   "agent": "claude",
+   "what": "at its empty prompt",
+   "cols": 18,
+   "screen": "           Claude\n           Code v2\n           .1.355\n           Opus\n▗ ▗   ▖ ▖  5.6\n           API\n ▘▘   ▝▝   Usage\n           Billing\n           /…/sq-c\n           laude-w\n           ork-18\n  ◐ medium · /e…\n──────────────────\n❯\n──────────────────\n  ⏸ manual mode"
+  },
+  {
+   "agent": "claude",
+   "what": "at work",
+   "cols": 18,
+   "screen": "           Claude\n           Code v2\n           .1.355\n           Opus\n▗ ▗   ▖ ▖  5.6\n           API\n ▘▘   ▝▝   Usage\n           Billing\n           /…/sq-c\n           laude-w\n           ork-18\n❯ count the moss\n✻ Transmuting…\n──────────────────\n❯\n──────────────────\n  ⏸ manual mode"
+  },
+  {
+   "agent": "claude",
+   "what": "a draft while it works",
+   "cols": 18,
+   "screen": "           Claude\n           Code v2\n           .1.355\n           Opus\n▗ ▗   ▖ ▖  5.6\n           API\n ▘▘   ▝▝   Usage\n           Billing\n           /…/sq-c\n           laude-w\n           ork-18\n❯ count the moss\n✶ Transmuting…\n──────────────────\n❯ and then the\n  lichen on the\n  north wall\n──────────────────\n  ⏸ manual mode"
+  },
+  {
+   "agent": "codex",
+   "what": "at its empty prompt",
+   "cols": 100,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-codex-work-100\n                                             ⣀⣤⣤⣤⣀⣀\n                                          ⣠⣶⣿⣿⣿⣿⣿⣿⣿⣿⣦⣤⣤⣤⣤⣤⣤⡀\n                                        ⢀⣾⣿⣿⠿⠋⠉⠉⢉⣭⣿⣿⣿⣿⣿⠿⣿⣿⣿⣿⣷⣄\n                                       ⣀⣾⣿⣿⠃ ⣀⣴⣾⣿⣿⡿⠟⠋ ⣀⡀ ⠈⠙⢿⣿⣿⣧\n                                    ⣀⣶⣿⣿⣿⣿⡇ ⢸⣿⣿⡿⠛⠉⢀⣠⣴⣿⣿⣿⣷⣦⣀⠈⢻⣿⣿⡇\n                                   ⣰⣿⣿⡿⢿⣿⣿⡇ ⢸⣿⣿⢀⣤⣶⣿⣿⣿⠟⠛⠻⣿⣿⣿⣿⣮⣿⣿⡷\n                                  ⢰⣿⣿⡟⠁⢸⣿⣿⡇ ⢸⣿⣿⣿⣿⠿⠿⣿⣿⣿⣦⣄⡀⠈⠛⠿⣿⣿⣿⣧⡀\n                                  ⣾⣿⣿⠃ ⢸⣿⣿⡇ ⢸⣿⣿⠋⠁  ⠈⠙⢻⣿⣿⣿⣶⣤⡀ ⠹⢿⣿⣷⡄\n                                  ⢸⣿⣿⣇ ⠸⣿⣿⣷⣦⣼⣿⣿      ⢸⣿⣿⠻⢿⣿⣿⡇ ⠘⣿⣿⣿\n                                  ⠈⢿⣿⣿⣦⡀⠈⠛⠿⣿⣿⣿⣿⣄⡀  ⢀⣠⣼⣿⣿  ⣿⣿⡇  ⣿⣿⣿⠇\n                                    ⢻⣿⣿⣿⣷⣦⣀⠈⠙⠻⣿⣿⣿⣶⣶⣿⣿⣿⣿⣿  ⣿⣿⡇ ⣠⣿⣿⣿\n                                    ⢸⣿⣿⡿⢿⣿⣿⣿⣦⣠⣴⣿⣿⣿⡿⠟⠋⢸⣿⣿  ⣿⣿⣷⣴⣿⣿⣿⠃\n                                    ⠘⣿⣿⣷ ⠈⠛⢿⣿⣿⣿⠿⠋⠉ ⣠⣴⣿⣿⣿  ⣿⣿⣿⣿⣿⠟⠁\n                                     ⠻⣿⣿⣿⣤⣀ ⠈⠉ ⢀⣤⣶⣿⣿⣿⠿⠟⠁ ⣰⣿⣿⡟⠋⠁\n                                      ⠈⠿⣿⣿⣿⣿⣶⣾⣿⣿⣿⣿⠟⠋⠁  ⣠⣼⣿⣿⡟\n                                         ⠙⠛⠛⠛⠻⠛⢿⣿⣿⣿⣿⣷⣾⣿⣿⣿⡿⠏\n                                                ⠈⠙⠛⠿⠿⠿⠿⠛⠉\n────────────────────────────────────────────────────────────────────────────────────────────────────\n› Ask Codex to do anything\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  ? for shortcuts"
+  },
+  {
+   "agent": "codex",
+   "what": "at work",
+   "cols": 100,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-codex-work-100\n› count the moss\n• Working (4s • esc to interrupt)\n────────────────────────────────────────────────────────────────────────────────────────────────────\n› Ask Codex to do anything\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-\n  codex-work-100 · count the moss\n  ← for agents · ? for shortcuts"
+  },
+  {
+   "agent": "codex",
+   "what": "a draft while it works",
+   "cols": 100,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-codex-work-100\n› count the moss\n• Working (10s • esc to interrupt)\n────────────────────────────────────────────────────────────────────────────────────────────────────\n› and then the lichen on the north wall\n────────────────────────────────────────────────────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /Users/player/fern-and-moss-fern-and-moss-fern-and-moss-fern-and-mo/sq-\n  codex-work-100 · count the moss\n  tab to queue message"
+  },
+  {
+   "agent": "codex",
+   "what": "at its empty prompt",
+   "cols": 54,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     /Users/games/fern-moss-/…/fresh/sq-codex-work-54\n                    ⢀⣤⣴⣶⣿⣿⣷⣶⣤⣀⣀⣀⣀⣀\n                   ⣠⣿⣿⡿⠛⠛⠉⣻⣿⣿⣿⣿⣿⣿⣿⣿⣶⣄\n                 ⣀⣠⣿⣿⠋⢀⣤⣶⣿⣿⠿⠛⢉⣀⣀ ⠉⠻⣿⣿⣧\n               ⣠⣾⣿⣿⣿⣿ ⣿⣿⡿⠋⢁⣤⣶⣿⣿⣿⣿⣶⣄⡸⣿⣿⡇\n              ⣼⣿⣿⠏⢸⣿⣿ ⣿⣿⣷⣾⣿⣿⣿⣯⣅⡈⠛⠿⣿⣿⣿⣿⡇\n             ⢠⣿⣿⡏ ⢸⣿⣿ ⣿⣿⡿⠛⠁⠈⠛⢿⣿⣿⣶⣤⣀⠉⠻⣿⣿⣆\n              ⣿⣿⣇ ⢸⣿⣿⣦⣿⣿⡇    ⢸⣿⣿⠻⢿⣿⣷ ⢹⣿⣿⡄\n              ⠘⢿⣿⣷⣄⠉⠙⠿⣿⣿⣷⣤⡀⢀⣤⣾⣿⣿ ⢸⣿⣿ ⢀⣿⣿⡇\n               ⢈⣿⣿⣿⣿⣶⣤⡀⢙⣻⣿⣿⣿⡿⢿⣿⣿ ⢸⣿⣿⢀⣾⣿⣿⠃\n               ⠈⣿⣿⣎⠙⠻⣿⣿⣿⣿⠿⠛⠉⣀⣼⣿⣿ ⢸⣿⣿⣿⣿⡿⠃\n                ⠹⣿⣿⣦⣄⡀⠉⠉⢁⣤⣴⣿⣿⡿⠟⠋ ⣼⣿⡿⠛⠉\n                 ⠉⠻⣿⣿⣿⣿⣿⣿⣿⣿⣛⣉⣀⣀⣤⣾⣿⡿⠃\n                    ⠉⠉⠉⠉⠙⠻⣿⣿⣿⣿⣿⣿⠿⠋\n                           ⠈⠉⠉⠁\n──────────────────────────────────────────────────────\n› Ask Codex to do anything\n──────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /Users/player/fern-and-m\n  oss-fern-and-moss-fern-and-moss-fern-and-mo/sq-\n  codex-work-54\n  ← for agents · ? for shortcuts"
+  },
+  {
+   "agent": "codex",
+   "what": "at work",
+   "cols": 54,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     /Users/games/fern-moss-/…/fresh/sq-codex-work-54\n› count the moss\n• Working (4s • esc to interrupt)\n──────────────────────────────────────────────────────\n› Ask Codex to do anything\n──────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /Users/player/fern-and-m\n  oss-fern-and-moss-fern-and-moss-fern-and-mo/sq-\n  codex-work-54 · count the moss\n  ← for agents · ? for shortcuts"
+  },
+  {
+   "agent": "codex",
+   "what": "a draft while it works",
+   "cols": 54,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     /Users/games/fern-moss-/…/fresh/sq-codex-work-54\n› count the moss\n• Working (10s • esc to interrupt)\n──────────────────────────────────────────────────────\n› and then the lichen on the north wall\n──────────────────────────────────────────────────────\n  GPT-6.2-Sol default · /Users/player/fern-and-m\n  oss-fern-and-moss-fern-and-moss-fern-and-mo/sq-\n  codex-work-54 · count the moss\n  tab to queue message"
+  },
+  {
+   "agent": "codex",
+   "what": "at its empty prompt",
+   "cols": 31,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     …ts/fresh/sq-codex-work-31\n───────────────────────────────\n› Ask Codex to do anything\n───────────────────────────────\n  ? for shortcuts"
+  },
+  {
+   "agent": "codex",
+   "what": "at work",
+   "cols": 31,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     …ts/fresh/sq-codex-work-31\n› count the moss\n• Working (4s • esc to interru…\n───────────────────────────────\n› Ask Codex to do anything\n───────────────────────────────\n  GPT-6.2-Sol default · /\n  Users/games/fern-moss-/\n  s/123456789012/greenhouse/…\n  ← for agents"
+  },
+  {
+   "agent": "codex",
+   "what": "a draft while it works",
+   "cols": 31,
+   "screen": "  >_ OpenAI Codex (v0.179.0)\n     …ts/fresh/sq-codex-work-31\n› count the moss\n• Working (10s • esc to interr…\n───────────────────────────────\n› and then the lichen on the\n  north wall\n───────────────────────────────\n  GPT-6.2-Sol default · /\n  Users/games/fern-moss-/\n  s/123456789012/greenhouse/…\n  tab to queue message"
+  },
+  {
+   "agent": "codex",
+   "what": "at its empty prompt",
+   "cols": 18,
+   "screen": "  >_ OpenAI Codex…\n     /private/…/…8\n──────────────────\n› Ask Codex to do\n──────────────────\n  ? for shortcuts"
+  },
+  {
+   "agent": "codex",
+   "what": "at work",
+   "cols": 18,
+   "screen": "  >_ OpenAI Codex…\n     /private/…/…8\n› count the moss\n• Working (4s • e…\n──────────────────\n› Ask Codex to do\n──────────────────\n  GPT-6.2-Sol\n  default · /\n  Users/games/…\n  ← for agents"
+  },
+  {
+   "agent": "codex",
+   "what": "a draft while it works",
+   "cols": 18,
+   "screen": "  >_ OpenAI Codex…\n     /private/…/…8\n› count the moss\n• Working (10s • …\n──────────────────\n› and then the\n  lichen on the\n  north wall\n──────────────────\n  GPT-6.2-Sol\n  default · /\n  Users/games/…\n  tab to queue"
+  }
+ ]
+}

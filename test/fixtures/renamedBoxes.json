@@ -1,0 +1,36 @@
+{
+ "about": "The prompt box of Claude Code 2.1.355 after /rename: the session's name stands in its top rule (recorded 2026-12-22 against a local server, nothing sent). The conversation above is left out.",
+ "text": "Keep going with the ferns.",
+ "boxes": [
+  {
+   "what": "a name wider than the pane",
+   "empty": true,
+   "screen": " Rewrite the pricing page for the new grid and ke… ─\n❯\n────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)"
+  },
+  {
+   "what": "a name wider than the pane",
+   "empty": false,
+   "screen": " Rewrite the pricing page for the new grid and ke… ─\n❯ Keep going with the ferns.\n────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)"
+  },
+  {
+   "what": "an emoji and a wide letter",
+   "empty": true,
+   "screen": "────────────────────────────────────────────── ferns 🌿 森 ──\n❯\n────────────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)"
+  },
+  {
+   "what": "an emoji and a wide letter",
+   "empty": false,
+   "screen": "────────────────────────────────────────────── ferns 🌿 森 ──\n❯ Keep going with the ferns.\n────────────────────────────────────────────────────────────\n  ⏵⏵ auto mode on (shift+tab to cycle)"
+  },
+  {
+   "what": "a narrow pane",
+   "empty": true,
+   "screen": "────────────────── fern work ─\n❯\n──────────────────────────────\n  ⏵⏵ auto mode on"
+  },
+  {
+   "what": "a narrow pane",
+   "empty": false,
+   "screen": "────────────────── fern work ─\n❯ Keep going with the ferns.\n──────────────────────────────\n  ⏵⏵ auto mode on"
+  }
+ ]
+}

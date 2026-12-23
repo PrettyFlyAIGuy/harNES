@@ -1,0 +1,1 @@
+{"timestamp":"2026-12-05T19:57:03.979Z","type":"turn_context","payload":{"approval_policy":"on-request","sandbox_policy":{"type":"danger-full-access"},"model":"gpt-6.2-sol","effort":"medium","cwd":"/Users/someone/project","turn_id":"turn-1"}}

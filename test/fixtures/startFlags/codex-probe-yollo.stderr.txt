@@ -1,0 +1,8 @@
+error: unexpected argument '--yollo' found
+
+  tip: a similar argument exists: '--yolo'
+
+Usage: codex [OPTIONS] [PROMPT]
+       codex [OPTIONS] <COMMAND> [ARGS]
+
+For more information, try '--help'.

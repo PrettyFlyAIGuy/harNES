@@ -1,0 +1,4 @@
+{
+  "case": "A helper's FOREGROUND Bash call, answered with ordinary output and no backgroundTaskId. Claude Code wrote an output file for it while it ran, held by the call's process tree. More Bash calls were read after it than the bounded list of foreground calls keeps (PENDING_MAX), so recovery once made a false shell row of it.",
+  "output": { "name": "bctwqjnh4.output", "bornMs": 1797039842593, "laterBashCallsReadAfter": 2364 }
+}

@@ -1,0 +1,23 @@
+harNES: characters, art, manual, name and logo
+
+Copyright (c) 2026 PrettyFlyAIGuy. All rights reserved, except as below.
+
+These are not covered by the GNU General Public License in the LICENSE file:
+
+  - the characters and all other art
+  - the instruction manual, its words and pictures
+  - the harNES name, wordmark, h_ badge and app icon
+
+LICENSING.md lists the files.
+
+You may, without asking:
+
+  - show harNES in screenshots, videos, streams and articles, paid or not
+  - use harNES at work
+  - pass on unmodified copies of the released app, free of charge
+  - build and run harNES from source for yourself, art included
+  - keep the art in a public fork that you use to send changes back to harNES
+  - use the name to say what your work is based on or works with
+
+If you publish your own version, give it its own name, logo, characters and
+art. For anything else, please ask first.

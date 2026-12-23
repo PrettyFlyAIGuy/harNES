@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    # macOS: harNES ships there, and its native modules are built for it.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run rebuild
+      - run: npm run typecheck
+      - run: npm run lint:boundaries
+      - run: npm test
+      - run: npm run build
+
+  # Started by hand from the Actions tab: it is slow, and it launches the real app.
+  # A feature is a folder you can delete: this deletes each one, and proves it.
+  removal:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run rebuild
+      - run: npm run build
+      - run: npm run smoke
+      - run: npm run check:removal
