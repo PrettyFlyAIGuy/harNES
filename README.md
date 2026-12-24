@@ -2,13 +2,13 @@
   <a href="https://harnes.app/#gh-light-mode-only"><img src="docs/readme/img/hero-light.png" width="480" alt="The harNES box front, printed like a 1985 console box on a navy starfield: the harNES wordmark, AGENT CONSOLE, PARTY SYSTEM, THE CONSOLE FOR CODING AGENTS. On a deep blue starfield, gold-ruled panels: a photo of a charcoal CRT and its keyboard, the CRT showing the harNES board with party cards marked HELP, FAILED and DONE, one agent pane and the quest log; beside it AGENT CONSOLE, PARTY SYSTEM, THE CONSOLE FOR CODING AGENTS. and the h_ badge with FREE AND OPEN SOURCE. A red band runs across the bottom: NOW YOU’RE CODING WITH POWER. CARTRIDGES NOT INCLUDED. BRING YOUR OWN PROJECTS."></a><a href="https://harnes.app/#gh-dark-mode-only"><img src="docs/readme/img/hero-dark.png" width="480" alt="The harNES box front, printed like a 1985 console box on a navy starfield: the harNES wordmark, AGENT CONSOLE, PARTY SYSTEM, THE CONSOLE FOR CODING AGENTS. On a deep blue starfield, gold-ruled panels: a photo of a charcoal CRT and its keyboard, the CRT showing the harNES board with party cards marked HELP, FAILED and DONE, one agent pane and the quest log; beside it AGENT CONSOLE, PARTY SYSTEM, THE CONSOLE FOR CODING AGENTS. and the h_ badge with FREE AND OPEN SOURCE. A red band runs across the bottom: NOW YOU’RE CODING WITH POWER. CARTRIDGES NOT INCLUDED. BRING YOUR OWN PROJECTS."></a>
 </p>
 
-<p align="center"><b>harNES is an open source Mac app to run several Claude Code and Codex sessions and see which one needs you.</b></p>
+<p align="center"><b>harNES is an open source Mac app to run several Claude Code and Codex sessions and see which&nbsp;one&nbsp;needs&nbsp;you.</b></p>
 
 <p align="center"><a href="#install">Install</a> &nbsp;|&nbsp; <a href="https://harnes.app/#how">Manual</a> &nbsp;|&nbsp; <a href="https://harnes.app/#trailer">Trailer</a> &nbsp;|&nbsp; <a href="https://harnes.app/#faq">FAQ</a> &nbsp;|&nbsp; <a href="https://harnes.app">harNES.app</a></p>
 
 <p align="center">Want to add something? <a href="#join-the-party">Join the party</a>.</p>
 
-<p align="center"><img src="docs/readme/img/demo.gif" width="850" alt="In harNES, five agents are working. The mobile-app card turns to HELP and moves up to NEEDS YOU. A click opens its question, Keep the old login screen? The answer is No, remove it, and the card goes back to WORKING."></p>
+<p align="center"><img src="docs/readme/img/demo.gif" width="850" alt="The harNES board with six coding agents at work: one turns to HELP and moves to the top, a click opens its question, and after the answer it goes back to work while a quest finishes in the quest log."></p>
 
 ## <picture><img src="docs/readme/img/sprite-mage.png" width="42" height="39" align="absmiddle" alt=""></picture>Install
 
@@ -126,8 +126,14 @@ harNES is free to use, at work too. The code is open source under the [GPL v3](L
 
 ## Fine print
 
-<sub>harNES is provided as is, without warranty of any kind. In no event shall harNES be liable for tokens spent, branches forked, or questions left unanswered since lunch.</sub>
+harNES is provided as is, without warranty of any kind. In no event shall harNES be liable for tokens spent, branches forked, or questions left unanswered since lunch.
 
-<sub>harNES is an independent project and is not affiliated with Nintendo, Anthropic or OpenAI. Claude Code and Codex, and their names and logos, belong to their owners. harNES runs them as you installed them.</sub>
+harNES is an independent project and is not affiliated with Nintendo, Apple, Anthropic or OpenAI. Claude Code and Codex, and their names and logos, belong to their owners. harNES runs them as you installed them.
 
-<p align="center"><a href="https://harnes.app"><b>harNES.app</b></a><br><sub>Built by <a href="https://github.com/PrettyFlyAIGuy">PrettyFlyAIGuy</a>. Follow on <a href="https://x.com/PrettyFlyAIGuy">X</a>.</sub><br><sub>Thanks for playing.</sub></p>
+<br>
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/img/ending-dark.png"><img src="docs/readme/img/ending-light.png" width="850" alt="The twelve party members stand on a red line above the words THANKS FOR PLAYING."></picture></p>
+
+<p align="center">Built by <a href="https://github.com/PrettyFlyAIGuy">PrettyFlyAIGuy</a></p>
+
+<p align="center"><a href="https://harnes.app">harNES.app</a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;<a href="https://x.com/PrettyFlyAIGuy">X</a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;<a href="https://flyaiguy.com">flyAIguy.com</a></p>

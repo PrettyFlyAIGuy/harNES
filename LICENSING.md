@@ -31,4 +31,4 @@ The same goes for the characters, art, manual and trailer on https://harnes.app,
 
 The app carries all of these files. In Finder, right-click harNES, choose Show Package Contents, and open Contents, then Resources.
 
-harNES is an independent project and is not affiliated with Nintendo, Anthropic or OpenAI.
+harNES is an independent project and is not affiliated with Nintendo, Apple, Anthropic or OpenAI.
