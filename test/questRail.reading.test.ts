@@ -5,12 +5,13 @@ import path from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QuestRail, READING_HISTORY } from '../src/renderer/components/QuestRail'
+import { QuestRail, READING_CHATS } from '../src/renderer/components/QuestRail'
 import { DEMO_PANES } from '../src/main/demo'
 import { makePane } from './helpers/pane'
 import { QuestStore } from '../src/main/quests'
 import { buildSessions } from '../src/main/snapshot'
 import { SessionWatcher } from '../src/main/watcher'
+import { askKey } from '@core/questView'
 import type { Mercenary, Session } from '@shared/types'
 
 const T = Date.UTC(2026, 11, 22, 8)
@@ -22,7 +23,7 @@ function says(over: Partial<Session>): boolean {
   const s = { ...DEMO_PANES[0]!, id: 'p1', slot: 1, kind: 'agent', agentId: 'claude', mercs: [], status: 'idle', needsReason: null, readingHistory: true, lastPromptAt: null, lastActivityAt: null, ...over } as unknown as Session
   return renderToStaticMarkup(createElement(QuestRail, {
     sessions: [s], activeId: 'p1', camps: () => [], now: T, onOpenReport: async () => null, onRevealReport: () => {}, onClear: () => {},
-  } as never)).includes(READING_HISTORY)
+  } as never)).includes(READING_CHATS)
 }
 
 describe('READING HISTORY', () => {
@@ -73,4 +74,19 @@ describe('has a pane a past to read', () => {
   it('a Codex pane has no Claude conversation, and none is ever read for it', () => {
     expect(sent({ agentId: 'codex', watcher: null })).toBe(false)
   })
+})
+
+it('while a quest is undecided, nothing says there is none: neither in its pane nor over every pane; once decided it is said again', () => {
+  const m = { ...helper, state: 'left', finishedAt: T - 30_000, receipt: { state: 'unconfirmed', at: null } } as unknown as Mercenary
+  const html = (follow: boolean, asks: object, mercs = [m]) => renderToStaticMarkup(createElement(QuestRail, {
+    sessions: [{ ...DEMO_PANES[0]!, id: 'p1', slot: 3, kind: 'agent', agentId: 'claude', mercs, status: 'idle', needsReason: null, readingHistory: false, hasPast: true, lastPromptAt: null, lastActivityAt: null }],
+    activeId: follow ? 'p1' : null, asks, camps: () => [], now: T, onOpenReport: async () => null, onRevealReport: () => {}, onClear: () => {},
+  } as never))
+  const reading = { [askKey('own', m)]: 'reading' }
+  expect(html(true, reading)).toContain('Still reading this chat.')
+  for (const follow of [true, false]) {
+    expect(html(follow, reading)).not.toContain('NO ACTIVE QUESTS')
+    expect(html(follow, { [askKey('own', m)]: 'filed' })).toContain('NO ACTIVE QUESTS')
+    expect(html(follow, {}, [])).toContain('NO ACTIVE QUESTS')
+  }
 })

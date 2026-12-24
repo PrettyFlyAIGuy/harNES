@@ -43,6 +43,7 @@ import { log } from '../../main/log'
 import { harnesHome } from '../../main/profiles'
 import { bindingIsGuess } from '../../main/panes'
 import { awaitsLook, helperStoppedAt, sessionReadUnderGuess } from '../../main/quests'
+import { decidingAll, type Deciding } from '../../main/deciding'
 import { seeRun, type SeenRun } from '@core/runsCommand'
 import { addMiss, type LivenessSample, type Misses, type ProcSnapshot } from '@core/liveness'
 import { boundedListing } from '../../main/listing'
@@ -828,6 +829,8 @@ interface Cursor {
   statAt: number
   /** Read to its end at least once. */
   done: boolean
+  /** The last try to read it failed. */
+  failed?: boolean
   /** What tells this file from a replacement: inode and birth (from stat), and its head's hash. */
   ino: number | null
   born: number | null
@@ -871,6 +874,8 @@ interface Track {
   recoverAt: number
   /** Its helper folder has been listed by a look that worked: until then the session is not whole. */
   listed: boolean
+  /** The last try to list it failed. */
+  unlisted?: boolean
   /** When the task folder was last looked in for live shells while the session is still being read (discoverLive). */
   liveAt: number
   /** What the session said before one of its files was replaced: shown until the new read is whole. */
@@ -1061,7 +1066,7 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
       const justClosed = j?.reason?.kind === 'closed' && now - t.ejected.at < DELIVERED_LINGER_MS
       if (!j || (isResolvedState(j.state) && !justClosed && !owedShell(s, j, seen.has(s.id), now, awaitsLook))) continue
       const v = viewOf(s, ORPHAN_DETACHED, ctx, { seen })
-      if (v) out.push([{ ...held(v, s, t), alive: false, serving: false, detached: { label: t.ejected.label } }, s])
+      if (v) out.push([{ ...held(v, s, t), alive: false, serving: false, detached: { label: t.ejected.label, at: t.ejected.at, aliveAt: s.aliveAt ?? null } }, s])
     }
     return out
   }
@@ -1120,7 +1125,7 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
     for (const d of detached.values()) {
       if (cleared.has(d.shell.id)) continue
       const v = viewOf(d.shell, ORPHAN_DETACHED, ctxOf(null, now), { seen })
-      if (v) place({ ...v, alive: false, serving: false, detached: { label: d.label } }, d.shell, false, d.label)
+      if (v) place({ ...v, alive: false, serving: false, detached: { label: d.label, at: d.at, aliveAt: d.shell.aliveAt ?? null } }, d.shell, false, d.label)
     }
     if (ownerless.length) add(ORPHAN_UNKNOWN, ownerless)
     if (orphans.length) add(ORPHAN_DETACHED, orphans)
@@ -1407,7 +1412,13 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
   }
 
   /** Read what one session gained, its helpers first (their launches come before the parent's notices). Returns the bytes read. */
-  const readTrack = async (t: Track, budget: number, now: number): Promise<number> => {
+  /** Bytes taken so far from sessions not read whole yet: how far the reader is for a file that waits for its turn. */
+  let backlogRead = 0
+  /** Commands kept from before with no word yet that their agent was told, in a session not read whole. */
+  const undecidedIn = (t: Track): ShellRecord[] =>
+    t.complete ? [] : [...t.seeded].map((id) => t.book.shells.get(id)).filter((s): s is ShellRecord => !!s && s.notice?.deliveredAt == null && s.leadStop === undefined)
+  /** `firstOnly`: just what decides something (undecidedIn), and the session's own chat. */
+  const readTrack = async (t: Track, budget: number, now: number, firstOnly = false): Promise<number> => {
     if (!t.loaded) {
       t.loaded = true
       let c = await deps.loadFacts?.(t.file).catch(() => null)
@@ -1448,6 +1459,7 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
     if (deps.children && now - t.childrenAt >= CHILD_LIST_MS) {
       const list = await deps.children(t.file).catch(() => null)
       // A FAILED LISTING is not an empty folder: nothing is concluded, and it is tried again next tick.
+      t.unlisted = list === null
       if (list !== null) {
         t.childrenAt = now
         t.listed = true
@@ -1459,7 +1471,15 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
     }
     let used = 0
     let all = true
-    for (const c of [...t.children.values(), t.parent]) {
+    // WHAT DECIDES FIRST (2026-12-23): the helpers whose commands wait for a word that somebody was told, then the
+    // session's own chat, then the rest. A chat of 1 GB with 300 helper files of 5 GB was read helpers first: nothing of
+    // it could be saved until its own chat had begun (saveFacts below), so each start began again at zero.
+    const deciding = new Set(undecidedIn(t).map((s) => s.helper))
+    const [first, rest] = [[], []] as [Cursor[], Cursor[]]
+    for (const c of t.children.values()) (deciding.has(c.helper) ? first : rest).push(c)
+    let failure: unknown = null
+    if (firstOnly && rest.length) all = false
+    for (const c of t.complete ? [...t.children.values(), t.parent] : [...first, t.parent, ...(firstOnly ? [] : rest)]) try {
       // A helper long quiet is looked at less often; its folder listing still finds new ones.
       if (!t.ejected && t.leftAt === undefined && c !== t.parent && c.done && c.offset >= c.size && now - c.mtimeMs > CHILD_IDLE_MS && now - c.statAt < IDLE_STAT_MS) continue
       const st = await statOf(c.file)
@@ -1525,7 +1545,15 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
       // At the end, or the rest is a line still being written.
       if (c.offset >= st.size || read < limit) c.done = true
       else all = false
+      c.failed = false
+    } catch (err) {
+      // One file that cannot be read holds back nothing but itself; the session is asked again after a pause (scan).
+      c.failed = true
+      all = false
+      failure ??= err
     }
+    if (!t.complete) backlogRead += used
+    if (failure) throw failure
     if (all && !t.complete && t.listed && [...t.children.values(), t.parent].every((c) => c.done)) {
       t.complete = true
       carryOver(t)
@@ -1533,6 +1561,14 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
     }
     if (all && t.complete && [...t.children.values(), t.parent].every((c) => c.done)) t.wholeAt = now
     return used
+  }
+
+  /** Its lead stopped the helper that ran it, and it with it (core settleLeadStop). */
+  const passOnStop = (t: Track, s: ShellRecord, ctx: ShellContext): void => {
+    if (!s.helper || s.leadStop !== undefined) return
+    const pane = host.panes.get(t.paneId)
+    const j = judge(s, ctx)
+    if (settleLeadStop(s, j, helperStoppedAt(path.basename(t.file, '.jsonl'), s.helper, pane ? (pane.configDir ?? null) : undefined, j?.endedAt ?? s.aliveAt))) t.dirty = true
   }
 
   const scan = async (): Promise<void> => {
@@ -1593,11 +1629,11 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
     let budget = deps.pageBytes ?? PAGE_BYTES
     // The smallest left to read first: most panes are whole after a tick or two.
     const left = (t: Track) => (t.complete ? -1 : Math.max(0, t.parent.size - t.parent.offset))
-    for (const t of [...tracks.values()].sort((a, b) => left(a) - left(b))) {
+    const read = async (t: Track, firstOnly = false): Promise<void> => {
       // One session that cannot be read is that session's: the others are read, and it is asked again, after a pause that grows.
-      if (!retry.due(t.file, now)) continue
+      if (!retry.due(t.file, now)) return
       let failed = false
-      budget -= await readTrack(t, Math.max(0, budget), now).catch((err) => {
+      budget -= await readTrack(t, Math.max(0, budget), now, firstOnly).catch((err) => {
         failed = true
         log.once('warn', `shells-read:${t.file}`, 'shells-read-failed', { pane: t.paneId, err: String(err) })
         return 0
@@ -1605,6 +1641,10 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
       if (failed) retry.fail(t.file, now)
       else retry.ok(t.file)
     }
+    const order = [...tracks.values()].sort((a, b) => left(a) - left(b))
+    // Of every session what decides something, before the rest of any: quests stand undecided until then. One not opened yet may hold some.
+    for (const t of order) if (!t.loaded ? saved.has(t.file) : undecidedIn(t).length > 0) await read(t, true)
+    for (const t of order) await read(t)
     // PANES THAT DID NOT COME BACK: once the board has settled, their saved
     // sessions are read as a closed pane's (DETACHED is what the
     // whole read proves outstanding, not what was saved). Its saved records
@@ -1624,9 +1664,13 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
       for (const file of [...pendingReaders.keys()]) if (tracks.has(file)) pendingReaders.delete(file)
     }
     for (const t of tracks.values()) {
-      if (!t.complete) continue
       const pane = host.panes.get(t.paneId)
       const ctx = ctxOf(pane?.startedAt ?? null, now)
+      if (!t.complete) {
+        // Those kept from before need not wait for the rest of the session: its lead's word is in the pane's own reader.
+        for (const id of t.seeded) { const s = t.book.shells.get(id); if (s) passOnStop(t, s, ctx) }
+        continue
+      }
       // Its output file, when the launch did not say: Claude Code's own place for it.
       const dir = deps.tasksDir?.(t.file) ?? null
       for (const s of t.book.shells.values()) s.session ??= path.basename(t.file, '.jsonl')
@@ -1634,7 +1678,7 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
       // Finished cleanly is forgotten; so is an ended one a day past its proven end.
       for (const s of [...t.book.shells.values()]) {
         if (settleOldKill(t.book, s)) t.dirty = true
-        if (s.helper && s.leadStop === undefined && settleLeadStop(s, judge(s, ctx), helperStoppedAt(path.basename(t.file, '.jsonl'), s.helper, pane ? (pane.configDir ?? null) : undefined))) t.dirty = true
+        passOnStop(t, s, ctx)
         // First met after the owner closed its pane, started before: at work then, as far as anything says.
         if (t.ejected?.known && !t.ejected.known.has(s.id)) {
           t.ejected.known.add(s.id)
@@ -2486,8 +2530,11 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
   /** A pane was closed: its shells still owed an answer go to DETACHED with whose they were; the rest go. */
   host.on?.('pane-ejected', (e) => {
     const { paneId, label } = e
-    const now = deps.now()
+    const now = e.at ?? deps.now()
     let n = 0
+    // NOT REACHED BY THE EJECT: its process is known, and was not among those it signalled. Never "stopped when its pane was closed".
+    const signalled = e.stopped ? new Set(e.stopped) : null
+    const outlives = (s: ShellRecord): boolean => signalled !== null && s.procs.length > 0 && !s.procs.some((p) => signalled.has(p.pid))
     const owner = (e as { by?: unknown }).by === 'owner'
     const died = typeof e.died === 'number' ? e.died : null
     // EVERY SESSION THE PANE SHOWED OR HAD BOUND, with whether its owner was proved; absent from an older sender.
@@ -2510,13 +2557,15 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
       for (const s of t.book.shells.values()) if (s.procs.length === 0) s.procs = seenProcs(s.id)
       // Not one already gone by the last process list: the close did not stop it, and it asks.
       // Nor one that nothing has shown at work since its agent died: it went with that.
-      if (owner) for (const s of shownBook(t).shells.values()) if ((died === null || (s.aliveAt ?? 0) > died + CLOSE_GRACE_MS) && seenThisRun(s.aliveAt) && !goneAlready(s.id, s) && judge(s, ctxOf(null, now))?.state === 'running') s.closedAt = now
+      if (owner) for (const s of shownBook(t).shells.values()) if ((died === null || (s.aliveAt ?? 0) > died + CLOSE_GRACE_MS) && seenThisRun(s.aliveAt) && !goneAlready(s.id, s) && !outlives(s) && judge(s, ctxOf(null, now))?.state === 'running') s.closedAt = now
+      if (signalled) for (const s of t.book.shells.values()) if (s.procs.length > 0 && s.procs.every((p) => signalled.has(p.pid))) e.over?.(SHELLS_KEY, s.id)
       n += ejectedRows(t, now).length
     }
     // Saved, not opened yet: read as a closed pane's session, its saved rows shown held meanwhile.
     for (const [file, k] of saved) {
       if (k.paneId !== paneId || tracks.has(file)) continue
-      if (owner) k.records = k.records.map((r) => (isActive(r) && seenThisRun(r.extra?.['aliveAt']) ? { ...r, extra: { ...(r.extra ?? {}), closedAt: now } } : r))
+      // A pane not opened since the start had nothing running for the eject to stop.
+      if (owner && signalled?.size !== 0) k.records = k.records.map((r) => (isActive(r) && seenThisRun(r.extra?.['aliveAt']) ? { ...r, extra: { ...(r.extra ?? {}), closedAt: now } } : r))
       for (const r of k.records) {
         const s = shellFromRecord(r)
         const j = s ? judge(s, ctxOf(null, now)) : null
@@ -2760,6 +2809,26 @@ export function startShells(host: MainHost, deps: ShellsDeps): ShellsHandle {
       for (const t of tracks.values()) if (t.paneId === paneId && !t.complete) return true
       for (const k of saved.values()) if (k.paneId === paneId && k.records.length > 0) return true
       return false
+    },
+    // Its launcher's own chat: the helper's that ran it, and the session's, where a word to a helper stands as well.
+    deciding: (id) => {
+      if (demo) return null
+      const waiting: Deciding = { state: 'reading', at: `before it ${backlogRead}` }
+      for (const t of tracks.values()) {
+        const s = t.book.shells.get(id) ?? t.shadow?.shells.get(id)
+        if (!s) continue
+        const lead = s.helper ? path.basename(t.file, '.jsonl') : null
+        if (t.complete) return { files: null, lead }
+        const of = (c: Cursor | undefined): Deciding | null =>
+          !c ? (t.listed ? null : t.unlisted ? { state: 'blocked', at: '' } : waiting)
+            : c.failed ? { state: 'blocked', at: `${c.offset}` }
+              : c.done && c.offset >= c.size ? null
+                : c.offset > 0 ? { state: 'reading', at: `${c.offset}` } : waiting
+        const its = s.helper ? [...t.children.values()].find((c) => c.helper === s.helper) : null
+        return { files: decidingAll([its === null ? null : of(its), of(t.parent)]), lead }
+      }
+      for (const k of saved.values()) if (k.records.some((r) => r.nativeId === id)) return { files: waiting, lead: null }
+      return null
     },
     // After claims, like every list here: a Codex job counted by its own feature
     // is not counted twice. The same list the window's camp draws.

@@ -4,6 +4,7 @@
  * tick that fails once a second logs once.
  */
 
+import type { DecidedBy } from './deciding'
 import type { PaneGroup } from '@core/groups'
 import type { MercList } from '@core/subagents'
 import type { QuestRecord, TeardownAttempt } from '@core/quests'
@@ -40,6 +41,8 @@ export interface Features {
   workLists(paneId: string): MercList[]
   /** Any feature's first full read of this pane's history is still going. See FeatureHandle.reading. */
   reading(paneId: string): boolean
+  /** What one feature has yet to read before it can say whether a quest's agent was told. See FeatureHandle.deciding. */
+  deciding(key: string, id: string): DecidedBy | null
   /** How a NOTIFY banner should go up, every feature asked. See FeatureHandle.notice. */
   notice(n: { paneId: string; reason: NeedsReason | null }): NoticeChoice
   /** Every feature's extra launch arguments for a pane. See FeatureHandle.launchArgs. */
@@ -175,6 +178,11 @@ export function startFeatures(list: readonly MainFeature[], host: MainHost): Fea
 
     reading: (paneId) =>
       started.some(({ key, handle }) => !!handle.reading && guard(key, 'reading', () => handle.reading!(paneId)) === true),
+
+    deciding(key, id) {
+      const f = started.find((x) => x.key === key)?.handle
+      return (f?.deciding && guard(key, 'deciding', () => f.deciding!(id))) ?? null
+    },
 
     notice(n) {
       const out: NoticeChoice = { show: true, silent: false }

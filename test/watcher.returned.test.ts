@@ -142,3 +142,33 @@ describe('a helper its agent waited for, dead of an API error (2026-12-22)', () 
     expect(questStanding(await read(), Date.now())).toBe('needs-you')
   })
 })
+
+describe('a helper continued with a SendMessage that waited for its report (2026-12-23)', () => {
+  // As on a real Mac: the report is inside the call's own answer, and no notice follows.
+  const sent = (s: number, over: Record<string, unknown> = {}, who = KID) => says(s - 5, 'tool_use', [{ type: 'tool_use', id: 'toolu_send', name: 'SendMessage', input: { to: who, message: 'once more' } }]) + result(s, 'toolu_send', { success: true, message: 'Resumed agent. Its final report is not in this message.', inlineHandback: { content: 'Sorted.', displayName: 'kid' }, pin: { id: who, name: who, ref: 'x' }, ...over })
+  const twice = () => agent(KID, { agentType: 'coder', description: 'Sort the ferns', toolUseId: 'toolu_kid' }, [
+    prompt('u-kid', 10), says(60, 'end_turn', [{ type: 'text', text: 'Sorted.' }]),
+    line({ type: 'user', uuid: 'u-2', timestamp: iso(100), origin: { kind: 'coordinator' }, message: { role: 'user', content: 'Once more.' } }), says(120, 'end_turn', [{ type: 'text', text: 'Sorted twice.' }]),
+  ])
+  const parent = (...l: string[]) => fsp.appendFile(path.join(root, SLUG, `${SESSION}.jsonl`), l.join(''))
+  const first = () => says(8, 'tool_use', [{ type: 'tool_use', id: 'toolu_kid', name: 'Agent', input: {} }]) + result(61, 'toolu_kid', { agentId: KID, status: 'completed', content: [] })
+
+  it('DONE, told with that answer, and filed', async () => {
+    await twice(); await parent(first(), sent(121))
+    const m = await read()
+    expect(m).toMatchObject({ state: 'paid', receipt: { state: 'delivered', at: Date.parse(iso(121)) } })
+    expect(questStanding(m, Date.now())).toBe('filed')
+  })
+  it('continued by another helper: the answer in that one\'s record counts', async () => {
+    await twice(); await lead(sent(121))
+    expect((await read()).receipt).toEqual({ state: 'delivered', at: Date.parse(iso(121)) })
+  })
+  it.each([
+    ['only queued for it, no report in the answer', { inlineHandback: undefined }],
+    ['the call failed', { success: false }],
+    ['it names another helper', { pin: { id: 'a0000000000000003' } }],
+  ])('still asks: %s', async (_n, over) => {
+    await twice(); await parent(first(), sent(121, over))
+    expect(questStanding(await read(), Date.now())).toBe('needs-you')
+  })
+})

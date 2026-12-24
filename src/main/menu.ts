@@ -11,15 +11,16 @@
 
 import type { MenuItemConstructorOptions } from 'electron'
 
-/** Under the version in About harNES: where the licenses are, for whoever has only the app. */
-export const ABOUT_CREDITS = `harNES's code is free software under the GNU GPL, version 3. Its art, name and logo are not covered by it.
-
-The licenses, with those of Electron, Chromium and everything else harNES is built with, are inside the app. In Finder, right-click harNES and choose Show Package Contents, then open Contents and Resources.`
-
-/** `dev`: the page comes from the dev server, where reloading it is the point. */
-export function menuTemplate(dev: boolean, help: ReadonlyArray<{ label: string; click(): void }> = []): MenuItemConstructorOptions[] {
+/** `dev`: the page comes from the dev server, where reloading it is the point. `about` opens harNES's own window (main/about). */
+export function menuTemplate(dev: boolean, about: () => void, help: ReadonlyArray<{ label: string; click(): void }> = []): MenuItemConstructorOptions[] {
   return [
-    { role: 'appMenu' },
+    // Electron's own list for this menu, with the first item ours and the name as it is written.
+    { role: 'appMenu', submenu: [
+      { label: 'About harNES', click: () => about() },
+      { type: 'separator' }, { role: 'services' },
+      { type: 'separator' }, { role: 'hide', label: 'Hide harNES' }, { role: 'hideOthers' }, { role: 'unhide' },
+      { type: 'separator' }, { role: 'quit', label: 'Quit harNES' },
+    ] },
     { role: 'editMenu' },
     ...(dev ? [{ label: 'Develop', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] } satisfies MenuItemConstructorOptions] : []),
     // Written out, not `windowMenu`: some platforms' version holds a Close item.

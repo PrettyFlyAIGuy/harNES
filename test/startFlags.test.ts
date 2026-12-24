@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
+  cleanStartSeen, observedNow, refuses, usualOf,
   checkLines, claudeAccess, codexAccess, describeAccess, failureLine, flagNames, observedLine,
   parseHelp, readProbe, suggestFlag, unlisted, type StartObservation,
 } from '@core/startFlags'
@@ -47,7 +48,7 @@ describe('what a mode means', () => {
     expect(describeAccess({ mode: 'somethingNew' })?.text).toBe('permission mode somethingNew')
   })
   it('Codex: no prompts, no sandbox, or both, each said', () => {
-    expect(describeAccess({ approval: 'never', sandbox: 'danger-full-access' })).toEqual({ text: 'no approval prompts, no sandbox', phrase: 'run with no approval prompts and no sandbox', elevated: true, badge: 'NO PROMPTS' })
+    expect(describeAccess({ approval: 'never', sandbox: 'danger-full-access' })).toEqual({ text: 'permission prompts off, sandbox off', phrase: 'run with permission prompts and sandbox off', elevated: true, badge: 'NO PROMPTS' })
     expect(describeAccess({ approval: 'on-request', sandbox: 'danger-full-access' })).toMatchObject({ elevated: true, badge: 'NO SANDBOX' })
     expect(describeAccess({ approval: 'on-request', sandbox: 'read-only' })).toMatchObject({ elevated: false, badge: null })
     // `codex exec`'s pairing: nothing to approve because nothing can be written.
@@ -119,14 +120,14 @@ describe('the row\'s lines', () => {
   })
   it('working, elevated: amber, with no pane and no time', () => {
     const line = observedLine([obs({ access: YOLO }), obs({ slot: 3, access: YOLO })], 'codex --yolo', 'Codex')
-    expect(line).toEqual({ text: '\u2713 Working: new Codex panes run with no approval prompts and no sandbox.', tone: 'amber' })
+    expect(line).toEqual({ text: '\u2713 Working: new Codex panes run with permission prompts and sandbox off.', tone: 'amber' })
     expect(line?.text).not.toMatch(/P12|12:09|\u00b7/)
   })
   it('working, normal: neutral wording', () => {
     expect(observedLine([obs({ line: 'claude', agentLabel: 'CLAUDE', access: { mode: 'default' } })], 'claude', 'Claude'))
       .toEqual({ text: '\u2713 Working: new Claude panes ask before acting.', tone: 'neutral' })
     expect(observedLine([obs({ line: 'codex', access: { approval: 'on-request', sandbox: 'read-only' } })], 'codex', 'Codex')?.text)
-      .toBe('\u2713 Working: new Codex panes ask for approval when needed and run in a read-only sandbox.')
+      .toBe('\u2713 Working: new Codex panes ask for permission when needed and run in a read-only sandbox.')
     expect(observedLine([obs({ line: 'claude', access: { mode: 'bypassPermissions' } })], 'claude', 'Claude'))
       .toEqual({ text: '\u2713 Working: new Claude panes run with permission prompts off.', tone: 'amber' })
   })
@@ -138,7 +139,7 @@ describe('the row\'s lines', () => {
   it('a pane that recorded something different from the rest is the one named', () => {
     const list = [obs({ slot: 12, access: { approval: 'on-request', sandbox: 'danger-full-access' } }), obs({ slot: 3, access: YOLO }), obs({ slot: 4, access: YOLO })]
     expect(observedLine(list, 'codex --yolo', 'Codex')).toEqual({
-      text: 'P12 CODEX recorded a different mode (asks for approval when needed, no sandbox), which this line does not explain.', tone: 'amber',
+      text: 'P12 CODEX recorded a different mode (asks for permission when needed, sandbox off), which this line does not explain.', tone: 'amber',
     })
   })
   it('a refused line is red and quotes the agent, with the suggestion', () => {
@@ -151,10 +152,10 @@ describe('the row\'s lines', () => {
   })
   it('a probed pass says the agent accepts the line, never that it works; advice is amber', () => {
     const pass = { line: 'codex --yolo', error: null, suggestion: null, notes: [], probed: true }
-    expect(checkLines(pass, 'codex --yolo', 'Codex')).toEqual([{ text: '\u2713 Codex accepts this line.', tone: 'neutral' }])
+    expect(checkLines(pass, 'codex --yolo', 'Codex')).toEqual([{ text: '\u2713 Codex accepts this line. A new pane shows what it allows.', tone: 'neutral' }])
     expect(checkLines(pass, 'codex --yolo', 'Codex')[0]!.text).not.toMatch(/work|\u00b7/i)
     expect(checkLines({ line: 'claude -x', error: null, suggestion: null, notes: ['-x is not listed'], probed: true }, 'claude -x', 'Claude'))
-      .toEqual([{ text: '\u2713 Claude accepts this line.', tone: 'neutral' }, { text: '-x is not listed', tone: 'amber' }])
+      .toEqual([{ text: '\u2713 Claude accepts this line. A new pane shows what it allows.', tone: 'neutral' }, { text: '-x is not listed', tone: 'amber' }])
   })
   it('a line that was never put to the parser is not shown as accepted', () => {
     expect(checkLines({ line: 'codex', error: null, suggestion: null, notes: [] }, 'codex', 'Codex')).toEqual([])
@@ -171,5 +172,43 @@ describe('the row\'s lines', () => {
     const f = { slot: 3, agentLabel: 'CODEX', launchedAt: 0, line: 'codex -yolo', code: 2, lines: ["error: unexpected argument '-y' found"] }
     expect(failureLine(f, 'codex -yolo')).toEqual({ text: "P3 CODEX quit as it started with code 2: error: unexpected argument '-y' found", tone: 'red' })
     expect(failureLine(f, 'codex --yolo').text).toMatch(/\(the earlier line\)/)
+  })
+})
+
+describe('what an earlier start showed', () => {
+  it('both agents read alike before a pane has run, and once one has', () => {
+    const pass = (line: string) => ({ line, error: null, suggestion: null, notes: [], probed: true })
+    const before = (['claude --x', 'codex --x'] as const).map((l) => checkLines(pass(l), l, l.startsWith('claude') ? 'Claude' : 'Codex')[0]!)
+    expect(before[0]!.text.replace('Claude', 'Codex')).toBe(before[1]!.text)
+    expect(before.map((b) => b.tone)).toEqual(['neutral', 'neutral'])
+    const seen = (line: string, access: object) => observedLine([{ slot: 0, agentLabel: '', launchedAt: 0, line, access }], line, line.startsWith('claude') ? 'Claude' : 'Codex')!
+    const both = [seen('claude --x', { mode: 'bypassPermissions' }), seen('codex --x', { approval: 'never', sandbox: 'danger-full-access' })]
+    for (const b of both) expect(b).toMatchObject({ tone: 'amber', text: expect.stringMatching(/^\u2713 Working: new (Claude|Codex) panes run with /) })
+  })
+  it('a line the agent refuses now is not said to work', () => {
+    const no = { line: 'codex --gone', error: 'error: no', suggestion: null, notes: [] }
+    expect(refuses(no, 'codex  --gone')).toBe(true)
+    expect(refuses(no, 'codex')).toBe(false)
+    expect(refuses({ ...no, error: null }, 'codex --gone')).toBe(false)
+  })
+  it('one agent not installed, or refusing the line: nothing is said to work there, and the other keeps its line', () => {
+    const list = (line: string, access: object) => [{ slot: 0, agentLabel: '', launchedAt: 0, line, access }]
+    const codex = list('codex --yolo', { approval: 'never', sandbox: 'danger-full-access' })
+    const claude = list('claude', { mode: 'bypassPermissions' })
+    expect(observedNow(codex, 'codex --yolo', 'Codex', { missing: true, check: null })).toBeNull()
+    expect(observedNow(claude, 'claude', 'Claude', { missing: false, check: null })).toMatchObject({ tone: 'amber' })
+    const no = { line: 'codex --yolo', error: 'error: no', suggestion: null, notes: [] }
+    expect(observedNow(codex, 'codex --yolo', 'Codex', { missing: false, check: no })).toBeNull()
+  })
+  it('of several, the usual mode; on a tie the newest', () => {
+    const o = (slot: number, mode: string) => ({ slot, agentLabel: 'CLAUDE', launchedAt: 10 - slot, line: 'claude', access: { mode } })
+    expect(usualOf([o(1, 'plan'), o(2, 'auto'), o(3, 'auto')])!.slot).toBe(2)
+    expect(usualOf([o(1, 'plan'), o(2, 'auto')])!.slot).toBe(1)
+    expect(usualOf([])).toBeNull()
+  })
+  it('a saved one that is not clear is left out', () => {
+    const ok = { codex: { line: 'codex --yolo', access: { approval: 'never', sandbox: 'danger-full-access' } } }
+    expect(cleanStartSeen({ ...ok, claude: { line: 'claude', access: {} }, other: ok.codex })).toEqual(ok)
+    for (const bad of [null, 'x', [], { codex: 1 }, { codex: { line: 3, access: { mode: 'x' } } }, { codex: { line: 'codex', access: { mode: 'a b\n' } } }]) expect(cleanStartSeen(bad)).toEqual({})
   })
 })

@@ -13,6 +13,7 @@ export interface BoardIpcDeps {
   refreshModels(): unknown
   checkStart(agentId: string, line: string): Promise<StartCheck>
   dismissStartFailure(agentId: string): void
+  dismissCutOff(): void
   /** TRY AGAIN on panes that were not started. */
   tryStart(paneIds: string[]): Promise<void>
 }
@@ -26,6 +27,7 @@ export function registerBoardIpc(ipc: IpcRouter, deps: BoardIpcDeps): void {
   // CONFIG's START rows: the agent's own parser on a line, and putting away a failed start.
   ipc.handle(CH.checkStart, (_e, agentId: unknown, line: unknown) =>
     deps.checkStart(String(agentId), String(line ?? '').slice(0, 1000)))
+  ipc.handle(CH.dismissCutOff, () => deps.dismissCutOff())
   ipc.handle(CH.dismissStartFailure, (_e, agentId: unknown) => deps.dismissStartFailure(String(agentId)))
   ipc.handle(CH.tryStart, (_e, ids: unknown) => deps.tryStart(Array.isArray(ids) ? ids.map(String) : []))
 

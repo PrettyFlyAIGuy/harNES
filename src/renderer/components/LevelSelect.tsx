@@ -37,6 +37,8 @@ import {
   nextSort,
   onShelf,
   parentCounts,
+  placeOf,
+  placeTags,
   pinnedFirst,
   projectName,
   pruneMarks,
@@ -48,6 +50,7 @@ import {
   SORT_LABELS,
   PROJECT_SORTS,
   type ProjectSort,
+  type PlaceTag,
   type ShelfFocus,
 } from '@core/projects'
 
@@ -69,16 +72,38 @@ export interface ProjectOption {
 }
 
 function shortPath(p: string): string {
-  const home = '/Users/'
-  if (!p.startsWith(home)) return p
-  const rest = p.slice(home.length)
-  const cut = rest.indexOf('/')
-  return cut === -1 ? '~' : `~${rest.slice(cut)}`
+  const { drive, way, name } = placeOf(p)
+  return `${drive === null ? '' : `${drive}: `}${way}${name}`
+}
+
+/**
+ * A folder on one line, shortened in the middle when there is no room: never the
+ * drive it is on, never its own name.
+ */
+function PathLine({ path, className }: { path: string; className: string }) {
+  const { drive, way, name } = placeOf(path)
+  return (
+    <span className={`path-line ${className}`}>
+      {drive === null ? null : <span className="path-drive">{drive}:&nbsp;</span>}
+      {/* The slash goes with the name: …/fern-docs. */}
+      <span className="path-way">{way.slice(0, -1)}</span>
+      <span className="path-name">{way.slice(-1)}{name}</span>
+    </span>
+  )
 }
 
 // Lives in core/loadBar now, with the sentences that use it; the world map
 // still imports it from here.
 export { ago } from '@core/loadBar'
+
+/**
+ * Lines broken by captionLines, each kept to itself. The type is not all of one width, so a line can still be a little
+ * too long: the browser broke it once more, and what came after, its "…" with it, was below the edge.
+ */
+const Lines = ({ of }: { of: string[] }) => <>{of.map((l, i) => <span key={i} className="cart-line">{l}</span>)}</>
+
+/** How many characters a tag has room for on a line: its own small type across the cartridge. */
+const TAG_COLS = 13
 
 /**
  * One cartridge, drawn as sharp pixel art.
@@ -94,6 +119,7 @@ export { ago } from '@core/loadBar'
 export function Cartridge({
   name,
   path,
+  pathShown = false,
   cursor,
   live,
   onClick,
@@ -104,13 +130,13 @@ export function Cartridge({
   checked,
   onCheck,
   innerRef,
+  tag,
 }: {
   name: string
-  /**
-   * Drives the deterministic label colour and art - and, since the folder line
-   * came off the cart, the full path on hover.
-   */
+  /** Drives the deterministic label colour and art; and it is said on hover, unless `pathShown`. */
   path: string
+  /** The screen says the path of the one pointed at (LOAD's shelf head): no tooltip over it. A screen reader is told either way. */
+  pathShown?: boolean
   cursor: boolean
   live?: boolean
   /** Given the event, so the shelf can read ⌘ and shift off the click. */
@@ -129,6 +155,8 @@ export function Cartridge({
   checked?: boolean
   onCheck?: () => void
   innerRef?: (el: HTMLButtonElement | null) => void
+  /** Where it is, when its name does not say. See core/projects placeTags. */
+  tag?: PlaceTag | undefined
 }) {
   const art = labelArt(path)
   const shell = live ? '#a8c8a0' : cursor ? '#d8d8d8' : '#8a8a8a'
@@ -142,7 +170,7 @@ export function Cartridge({
     // was on, and both were 20px corner targets. They are siblings now, each
     // focusable, each with a hit area reaching the corner. The wrapper is what
     // lifts on the cursor, so the corners lift with the cart.
-    <div className={`cart-wrap ${cursor ? 'cursor' : ''}`}>
+    <div className={`cart-wrap ${cursor ? 'cursor' : ''}`} data-path={path}>
       {/* THE TOOLTIP IS THE PATH, not the name. The name is printed on the
           cart already; what a tooltip is for is the thing that is not. */}
       <button
@@ -152,11 +180,14 @@ export function Cartridge({
         onClick={onClick}
         onMouseEnter={onHover}
         onFocus={onFocus}
-        title={path}
+        {...(pathShown ? { 'aria-description': path } : { title: path })}
       >
-        <CartArt art={art} path={path} shell={shell} shellLit={shellLit} shellDim={shellDim} />
+        <span className="cart-pic">
+          <CartArt art={art} path={path} shell={shell} shellLit={shellLit} shellDim={shellDim} />
+          {tag ? <span className={`cart-tag ${tag.drive ? 'drive' : ''}`}>{captionLines(tag.text, TAG_COLS).join('\n')}</span> : null}
+        </span>
         {/* Broken where the NAME breaks, never mid-word - see captionLines. */}
-        <span className="cart-caption">{captionLines(name).join('\n')}</span>
+        <span className="cart-caption"><Lines of={captionLines(name)} /></span>
       </button>
       {/* THE BOX, top left, drawn dimly on every cart at rest: marking is how
           you start hiding things, so it has to be visible before you know the
@@ -488,6 +519,7 @@ function HiddenPicker({
 function focusOf(target: EventTarget | null, clicked: Element | null): ShelfFocus {
   const el = target as HTMLElement | null
   const tag = el?.tagName
+  if (tag === 'INPUT' && el!.classList.contains('shelf-filter') && (el as HTMLInputElement).value === '') return 'empty'
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return 'input'
   // A cartridge is the shelf itself; any other button is a control of its own.
   if (tag === 'BUTTON' && !el!.classList.contains('cart')) return el === clicked ? 'clicked' : 'control'
@@ -610,6 +642,28 @@ export function LevelSelect({
    */
   const shown = useMemo(() => visibleProjects(projects, hidden), [projects, hidden])
   const shelves = useMemo(() => parentCounts(shown), [shown])
+  const tags = useMemo(() => placeTags(shown.map((p) => p.path)), [shown])
+  /** The cartridge pointed at, or reached with TAB: its path is said before the cursor's, until the cursor moves. */
+  const [over, setOver] = useState<string | null>(null)
+  const pathAt = (target: EventTarget): string | null => (target as Element).closest<HTMLElement>('[data-path]')?.dataset['path'] ?? null
+  // A shelf scrolled by the keys slides under a pointer that rests: Chromium calls that a move too, from where it was.
+  const pointer = useRef('')
+  // Between two cartridges is a gap: the line waits a moment there, and does not flicker.
+  const leaving = useRef<ReturnType<typeof setTimeout>>()
+  const leaveSoon = () => {
+    clearTimeout(leaving.current)
+    leaving.current = setTimeout(() => setOver(null), 200)
+  }
+  useEffect(() => () => clearTimeout(leaving.current), [])
+  const pointAt = (e: React.MouseEvent) => {
+    const now = `${e.screenX},${e.screenY}`
+    if (now === pointer.current) return
+    pointer.current = now
+    const path = pathAt(e.target)
+    clearTimeout(leaving.current)
+    if (path !== null) setOver(path)
+    else leaveSoon()
+  }
 
   const ordered = useMemo(
     () => pinnedFirst(sortProjects(onShelf(filterProjects(shown, query), shelf), sort), pinned),
@@ -705,6 +759,7 @@ export function LevelSelect({
     lastIndex.current = i
     setCursorKey(key)
     setArmedKey(key)
+    setOver(null)
   }
 
   /**
@@ -791,7 +846,7 @@ export function LevelSelect({
 
   /**
    * ↓ MEANS YOU ARE DONE TYPING, so the filter gives the keyboard to the shelf,
-   * on the cartridge under the cursor. ← and → stay the text's. Every single-letter shortcut on this screen is gated on not-typing,
+   * on the cartridge under the cursor. ← and → stay the text's, while there is any. Every single-letter shortcut on this screen is gated on not-typing,
    * so while the box held focus the legend advertised keys that silently went
    * into the filter instead. Going down to the shelf is the signal that you
    * have stopped naming and started choosing.
@@ -889,6 +944,8 @@ export function LevelSelect({
         key={path}
         name={projectName(path).toUpperCase()}
         path={path}
+        // Not while marking, nor in the smallest windows: there the head has no room for it (styles.css, data-fit 6).
+        pathShown={!selecting && fit < 6}
         cursor={isCursor}
         onClick={(e) => clickAt(i, e)}
         pinned={isPinned}
@@ -896,10 +953,12 @@ export function LevelSelect({
         checked={marked.has(path)}
         onCheck={() => mark(path)}
         innerRef={ref}
+        tag={tags.get(path)}
       />
     )
   }
 
+  const where = over !== null && keys.includes(over) ? over : (selected?.path ?? null)
   const markedPinned = visibleMarked.filter((p) => pinned.includes(p)).length
 
   return (
@@ -982,12 +1041,17 @@ export function LevelSelect({
             />
           ) : (
             <>
-              {/* WHERE THESE COME FROM, said on the screen that shows them.
-                  Two sources now: harNES's own record of every folder loaded
-                  here, and the folders your agent's session files name. */}
-              <span className="drawer-count">
-                every folder you have loaded here, or your agent has worked in
-              </span>
+              {/* WHERE THE ONE YOU ARE ON IS, at once: under the pointer, else
+                  under the cursor. On LOAD FOLDER, where all of them come from:
+                  harNES's own record of every folder loaded here, and the
+                  folders your agent's session files name. */}
+              {where !== null ? (
+                <PathLine className="drawer-where" path={where} />
+              ) : (
+                <span className="drawer-count drawer-from">
+                  every folder you have loaded here, or your agent has worked in
+                </span>
+              )}
               <span className="drawer-remove">
                 {/* The shelf's own keys, at the shelf. */}
                 <span className="kw drawer-hint"><b>ARROWS</b> MOVE</span>
@@ -1011,7 +1075,8 @@ export function LevelSelect({
             </span>
           ) : null}
         </div>
-        <div className="drawer-body" onScroll={noteMore}>
+        <div className="drawer-body" onScroll={noteMore} onMouseMove={pointAt} onMouseLeave={leaveSoon}
+          onFocus={(e) => { if (e.target !== clickedRef.current) setOver(pathAt(e.target)) }} onBlur={() => setOver(null)}>
         {pinnedCount > 0 && (
           <div className="shelf-pinned">
             <span className="shelf-label">★ FAVORITES</span>
@@ -1221,7 +1286,7 @@ export function LoadBar({
       {browse ? (
         <span className="d-meta">Choose any folder on disk. It stays on the shelf once loaded.</span>
       ) : project ? (
-        <span className="d-meta">{shortPath(project.path)}</span>
+        <PathLine className="d-meta" path={project.path} />
       ) : null}
 
       {target ? (

@@ -127,7 +127,7 @@ export function ViewMenu({ view, counts, members, onChoice, unused, days, onOrde
   })
 
   const title = cap.gold
-    ? `${unused} not used in ${days} ${days === 1 ? 'day' : 'days'}. Order and filter the party`
+    ? `The ${unused}: ${unused === 1 ? 'one pane' : `${unused} panes`} not used for ${days === 1 ? 'a day' : `${days} days`}. Open VIEW to show only ${unused === 1 ? 'that one' : 'those'}, or to order and filter the party.`
     : 'Order and filter the party'
 
   return (
@@ -259,10 +259,10 @@ function AgeRow({ on, days, count, onToggle, onDays }: { on: boolean; days: numb
   }
   return (
     // A press on the words or the count ticks it too; only the box is the box's.
-    <div className={`rv-row rv-age${on ? ' on' : ''}`} onClick={(e) => { if (!(e.target instanceof HTMLInputElement) && !(e.target as HTMLElement).closest('button')) onToggle() }}>
+    <div className={`rv-row rv-age${on ? ' on' : ''}`} title={`Show only panes not used for ${days === 1 ? 'a day' : `${days} days`}. How many there are is the number on the VIEW button.`} onClick={(e) => { if (!(e.target instanceof HTMLInputElement) && !(e.target as HTMLElement).closest('button')) onToggle() }}>
       <button type="button" role="menuitemcheckbox" aria-checked={on} data-rv-item="" className="rv-age-tick" onClick={onToggle}>
         <span className="rv-mark" aria-hidden="true" />
-        <span>NOT USED IN</span>
+        <span>PANES NOT USED IN</span>
       </button>
       <input
         className="rv-days"

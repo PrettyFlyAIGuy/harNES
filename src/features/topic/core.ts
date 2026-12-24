@@ -58,7 +58,7 @@ export const topicSettings: readonly SettingContribution[] = [
       key: 'topicLine',
       label: 'AI PANE LABELS',
       detail:
-        'A few words on a card saying what the pane works on now. SHARED: only panes that share a project. ALL: every pane. OFF: none. Names you gave a pane stay.',
+        'A few words on a Claude Code card saying what the pane works on now. SHARED: only panes that share a project. ALL: every Claude Code pane. OFF: none. Names you gave a pane stay.',
       effect: 'Each update sends that pane’s latest requests to your own Claude and uses a little of your allowance. Never for panes on a named LOGIN.',
       kind: 'choice',
       choices: TOPIC_SCOPES,

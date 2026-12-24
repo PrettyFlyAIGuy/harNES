@@ -52,13 +52,24 @@ function fontLicences(): Plugin {
   }
 }
 
+/** The About window's page runs no script, so the version is written into it here: package.json's, as in app.getVersion(). */
+function aboutVersion(): Plugin {
+  const { version } = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string }
+  return { name: 'harnes-about-version', transformIndexHtml: (html) => html.replace('%HARNES_VERSION%', version) }
+}
+
 export default defineConfig({
   root: 'src/renderer',
   resolve: { alias },
-  build: { outDir: '../../dist/renderer', emptyOutDir: true },
+  build: {
+    outDir: '../../dist/renderer',
+    emptyOutDir: true,
+    rollupOptions: { input: { index: path.join(rootDir, 'src/renderer/index.html'), about: path.join(rootDir, 'src/renderer/about.html') } },
+  },
   plugins: [
     devServerPolicy(),
     fontLicences(),
+    aboutVersion(),
     react(),
     electron({
       main: {

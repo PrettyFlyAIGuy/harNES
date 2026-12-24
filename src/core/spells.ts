@@ -298,7 +298,7 @@ export interface BookKey {
 /**
  * What a key means in the book's card view. Null: not the book's; let it through.
  *
- * ENTER CASTS (the owner, 2026-12-21): using a prompt is what the book is for,
+ * ENTER CASTS: using a prompt is what the book is for,
  * and one that sends says SENDS on its card and beside CAST. A click only
  * selects. ⌘E edits, ⌘B is the bar, a chord, because it changes what ⌘1-6 cast
  * everywhere else; ⌘↵ casts too. A plain button keeps Enter and Space for its

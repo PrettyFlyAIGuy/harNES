@@ -20,6 +20,10 @@ import {
   SORT_LABELS,
   type ProjectLike,
   captionLines,
+  MIN_LIT,
+  labelArt,
+  placeOf,
+  placeTags,
   hideProjects,
   unhideProject,
   visibleProjects,
@@ -472,6 +476,11 @@ describe('E0.5 keys', () => {
     // In the search box they are the caret's; only ↓ leaves it, for the shelf.
     for (const a of ['ArrowLeft', 'ArrowRight', 'ArrowUp']) expect(shelfKey(k(a), 'input'), a).toBeNull()
     expect(shelfKey(k('ArrowDown'), 'input')).toBe('enter')
+    // With nothing typed there is no caret to move: they move the cartridges, and the letters are still the box's.
+    expect(['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].map((a) => shelfKey(k(a), 'empty'))).toEqual(['next', 'next', 'prev', 'prev'])
+    for (const a of ['s', 'p', ' ', 'Backspace']) expect(shelfKey(k(a), 'empty'), a).toBeNull()
+    expect(shelfKey(k('a', { metaKey: true }), 'empty')).toBeNull()
+    expect(shelfKey(k('Enter'), 'empty')).toBe('activate')
     expect(shelfKey(k('ArrowUp'), 'shelf')).toBe('prev')
     expect(shelfKey(k('Escape'), 'control')).toBe('escape')
   })
@@ -546,8 +555,10 @@ describe('E4 the screen says HIDE, and lists what is hidden', () => {
     const html = renderToStaticMarkup(createElement(LevelSelect, { ...props, hidden: [], pinned: ['/w/a'] }))
     expect(html).toContain('HIDE FROM SHELF')
     expect(html).not.toContain('REMOVE')
-    expect(html).toContain('every folder you have loaded here, or your agent has worked in')
     expect(html).toContain('SELECT SEVERAL')
+    // The head line says where that one is; on LOAD FOLDER, where all of them come from.
+    expect(html).toMatch(/drawer-where"><span class="path-way">\/w<\/span><span class="path-name">\/a</)
+    expect(renderToStaticMarkup(createElement(LevelSelect, { ...props, hidden: [] }))).toContain('every folder you have loaded here, or your agent has worked in')
   })
   it('one key in the title, and the rest on their controls', () => {
     const html = renderToStaticMarkup(createElement(LevelSelect, { ...props, hidden: [] }))
@@ -645,5 +656,72 @@ describe('a choice on LOAD (2026-12-22)', () => {
     expect(shelfKey(key('Enter'), 'clicked')).toBe('activate')
     expect(shelfKey(key('Enter'), 'control')).toBeNull()
     expect(shelfKey(key(' '), 'clicked')).toBeNull()
+  })
+})
+
+describe('where a cartridge lives', () => {
+  const H = '/Users/robin'
+  it('home is ~, another drive goes by its name, anything else is as it is', () => {
+    expect(placeOf(`${H}/projects-fern/fern-docs`)).toEqual({ drive: null, way: '~/projects-fern/', name: 'fern-docs' })
+    expect(placeOf(`${H}/notes/`)).toEqual({ drive: null, way: '~/', name: 'notes' })
+    expect(placeOf('/Volumes/Harbor Disk/Winter Shelf/x/paper-lamps')).toEqual({ drive: 'Harbor Disk', way: 'Winter Shelf/x/', name: 'paper-lamps' })
+    expect(placeOf('/Volumes/Old')).toEqual({ drive: 'Old', way: '', name: '' })
+    expect(placeOf('/Users/Shared/a/b')).toEqual({ drive: null, way: '/Users/Shared/a/', name: 'b' })
+    expect(placeOf('/opt/tools')).toEqual({ drive: null, way: '/opt/', name: 'tools' })
+  })
+  const tags = (...paths: string[]) => paths.map((p) => placeTags(paths).get(p)?.text ?? null)
+  it('no tag where the name says enough', () => {
+    expect(tags(`${H}/a/fern`, `${H}/b/moss`)).toEqual([null, null])
+  })
+  it('the drive on one from another drive, and nothing on its twin at home', () => {
+    const paths = [`${H}/projects-copper/paper-lamps`, '/Volumes/Harbor Disk/Shelf/paper-lamps', '/Volumes/Harbor Disk/moss']
+    expect(tags(...paths)).toEqual([null, 'Harbor Disk', 'Harbor Disk'])
+    expect([...placeTags(paths).values()].map((t) => t.drive)).toEqual([true, true])
+    // Two of the name at home as well: those two still need their folders.
+    expect(tags(...paths, `${H}/projects-quill/paper-lamps`)).toEqual(['projects-copper', 'Harbor Disk', 'Harbor Disk', 'projects-quill'])
+  })
+  it('twins under folders of one name are told apart by the next folder up', () => {
+    expect(tags(`${H}/kettle/apps/website`, `${H}/lantern/apps/website`, `${H}/pier/website`)).toEqual(['kettle', 'lantern', 'pier'])
+    expect(tags('/Volumes/HD/a/website', '/Volumes/HD/b/website')).toEqual(['a', 'b'])
+  })
+  it('one in the home folder itself, and names that differ only in capitals', () => {
+    expect(tags(`${H}/Website`, `${H}/pier/website`)).toEqual(['~', 'pier'])
+  })
+  it('a name with spaces breaks at one', () => {
+    expect(captionLines('Harbor Disk Backup', 13)).toEqual(['Harbor Disk ', 'Backup'])
+  })
+})
+
+describe('no empty pictures', () => {
+  const lit = (p: string) => labelArt(p).filter(Boolean).length
+  const W = 'fern moss kettle lantern orchard copper quill tide harbor kelp ember wick saucer pip beacon tallow'.split(' ')
+  it('every one of 20,000 has enough lit cells, and the same path the same picture', () => {
+    for (let i = 0; i < 20_000; i++) {
+      const p = `/Users/robin/projects-${W[i % 16]}/${W[(i * 7) % 16]}-${W[(i * 3 + 5) % 16]}-${i}`
+      if (lit(p) < MIN_LIT) throw new Error(`${p}: ${lit(p)}`)
+    }
+    expect(labelArt('/Users/robin/a')).toEqual(labelArt('/Users/robin/a'))
+    expect(lit('')).toBeGreaterThanOrEqual(MIN_LIT)
+  })
+  // As drawn by 1.0.0's first build: two characters of its color for a lit cell, two dots for a dark one.
+  const KEPT: Record<string, string> = {
+    '/Users/robin/notebook': '........bc..bc..............bc..',
+    '/Users/robin/projects-fern/leaf-notes': '....00..........f8..........bc..',
+    '/Users/robin/projects-kettle/infuser': '....f8..f8..f8..................',
+    '/Users/robin/projects-fern/fern-docs': '......f800........bc..f8....bc..',
+    '/Users/robin/projects-fern/moss-garden': '..f8....f8....bc..bc......bc..58',
+    '/Users/robin/projects-kettle/saucer': '..............f83c..bc..bc..f8..',
+    '/Users/robin/projects-lantern/lantern': '......3c........3cf8f8f8......3c',
+    '/Users/robin/projects-lantern/night-market': '....f8......bcf8......00......f8',
+    '/Users/robin/projects-orchard/orchard': '..00....00..............580058..',
+    '/Users/robin/projects-orchard/bramble': '....f8........f8....bc..bcf8..f8',
+    '/Users/robin/projects-copper/scratch': '..f8..............5868..f8......',
+    '/Users/robin/projects-copper/try-vite': '......f8..68........5868........',
+    '/Users/robin/projects-kettle/kettle-cli': '........f800......0000........bc',
+    '/Users/robin/projects-orchard/hedgerow': '..............f8..00....f868....',
+    '/Users/robin/projects-lantern/tallow': '........bcf800bc00........bc..bc',
+  }
+  it('one that had enough is exactly the picture it was', () => {
+    for (const [p, was] of Object.entries(KEPT)) expect(labelArt(p).map((c) => (c ? c.slice(1, 3) : '..')).join(''), p).toBe(was)
   })
 })

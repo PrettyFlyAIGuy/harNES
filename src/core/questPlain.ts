@@ -8,8 +8,8 @@
 import type { Mercenary } from '@shared/types'
 import { ORPHAN_UNKNOWN } from './orphanIds'
 
-/** The titles of the log's own boxes, for quests no pane on the board owns. */
-export const PANE_CLOSED = 'PANE CLOSED'
+/** The log's own boxes, for quests no pane on the board owns: a gone pane's has its name (core/closedPanes); this is the stored one's word. */
+export const PANE_CLOSED = 'CLOSED PANES'
 export const UNKNOWN_PANE = 'UNKNOWN PANE'
 export const orphanTitle = (id: string): string => (id === ORPHAN_UNKNOWN ? UNKNOWN_PANE : PANE_CLOSED)
 
@@ -17,6 +17,8 @@ export const orphanTitle = (id: string): string => (id === ORPHAN_UNKNOWN ? UNKN
 export const WAITING_FOR_AGENT = 'WAITING FOR ITS AGENT'
 /** Why a finished quest needs somebody. */
 export const AGENT_UNAWARE = "Its agent hasn't seen this."
+/** In its place when the chat that would say so cannot be read (main/deciding). */
+export const CHAT_UNREADABLE = "harNES can't read this chat."
 
 const WORDS: Record<string, string> = {
   DONE: '✓ DONE',
@@ -68,6 +70,7 @@ export function standingLine(m: Mercenary, word: string, now: number): string | 
     if (m.state === 'working' || m.state === 'joined') return known(m.checkedAt) ? `at work when last seen, ${sinceTime(m.checkedAt, now)}. Checking again.` : 'not seen at work yet. Checking its record.'
     return known(m.checkedAt) ? `last checked ${atTime(m.checkedAt, now)}, checking again` : 'checking its record'
   }
+  if (m.uncertain && m.owner?.whileShut) return 'ended while harNES was closed'
   if (m.uncertain?.state === 'lost-contact') return known(m.uncertain.since) ? `no word from it since ${sinceTime(m.uncertain.since, now)}` : 'no word from it since harNES last looked'
   if (m.uncertain) return 'how it ended is not on record'
   if (m.stopped?.by === 'harNES') return known(m.stopped.at) ? `stopped when harNES quit ${atTime(m.stopped.at, now)}` : 'stopped when harNES quit'
@@ -79,7 +82,8 @@ export function standingLine(m: Mercenary, word: string, now: number): string | 
   const at = known(o?.at) ? ` ${atTime(o.at, now)}` : !o && known(m.finishedAt) ? ` ${atTime(m.finishedAt, now)}` : ''
   switch (word) {
     case '✗ FAILED': return at ? `failed${at}` : null
-    case 'STOPPED': return at ? `stopped${at}, harNES can't tell by what` : "harNES can't tell what stopped it"
+    case 'STOPPED': if (o?.closed) return `stopped when its pane was closed${at}`
+      return at ? `stopped${at}, harNES can't tell by what` : "harNES can't tell what stopped it"
     case 'RAN OUT OF TURNS': return `used all its turns${at}`
   }
   return m.state === 'working' && m.currentTool ? `using ${m.currentTool}` : null

@@ -321,11 +321,11 @@ export const DEFAULT_SCROLLBACK = 10_000
 
 export const DEFAULT_SETTINGS: Settings = {
   scrollback: String(DEFAULT_SCROLLBACK),
-  // NONE BY DEFAULT. The quest log follows the selected pane and lists its
-  // mercs; ACTIVE listed the same running mercs again under the card, and
-  // made cards change height every time the selection moved. Saved boards
-  // keep what they chose.
-  bandMode: 'none',
+  // ACTIVE BY DEFAULT: the pane you are on lists its
+  // running mercs under its card. The quest log lists them too, and the card
+  // changes height when the selection moves: known, and wanted all the same.
+  // Saved boards keep what they chose.
+  bandMode: 'active',
   mercBandCap: 4,
   unusedDays: 7,
   animations: true,
@@ -698,6 +698,9 @@ export const TAB_LABELS: Readonly<Record<ConfigTab, string>> = {
   board: 'BOARD', sessions: 'SESSIONS', terminal: 'TERMINAL', appearance: 'APPEARANCE', background: 'BACKGROUND', sound: 'SOUND',
 }
 
+/** Where the two command lines apply: said on both rows, the same. */
+const START_WHERE = 'Used when harNES starts a pane: + LOAD, ⌘N, SUMMON or a restored party. In a plain terminal you type your own flags. Panes already running keep theirs.'
+
 /**
  * What the settings window renders, in order, tab by tab. Copy lives here
  * rather than in the component so the wording sits beside the behaviour it
@@ -773,15 +776,15 @@ export const SETTING_SPECS: SettingSpec[] = [
     tab: 'sessions',
     label: 'CLAUDE COMMAND',
     detail: 'The command line that starts Claude Code, with any flags of yours: claude --verbose. harNES adds the session and model itself.',
-    effect: 'Panes started after the change use it; panes already running are untouched.',
+    effect: START_WHERE,
     kind: 'text',
   },
   {
     key: 'codexStart',
     tab: 'sessions',
     label: 'CODEX COMMAND',
-    detail: 'The command line that starts Codex, with any flags of yours: codex --search. harNES adds the model and a summon\'s sandbox itself.',
-    effect: 'Panes started after the change use it; panes already running are untouched.',
+    detail: 'The command line that starts Codex, with any flags of yours: codex --search. harNES adds the model and a summon\'s sandbox.',
+    effect: START_WHERE,
     kind: 'text',
   },
   {

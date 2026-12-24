@@ -25,6 +25,8 @@ export interface IntroHost {
   settings(): Settings
   /** A replay from the Help menu: nothing is started. */
   replay: boolean
+  /** The keyboard is the new pane's from here on, whatever the picture still does. False when there is none. */
+  letGo(): boolean
   /** The board shows with what they chose on it: from here on a start does not show the intro again. */
   reached(): void
   /** What the board is drawn in: at the end it is shown small, as a picture in a set. */

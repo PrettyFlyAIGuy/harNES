@@ -5,6 +5,7 @@
 
 import { DEFAULT_STATUS_CONFIG, computeStatus, refreshSeen, type StatusWhy } from '@core/status'
 import { paneStatus } from '@core/cardStatus'
+import { midTurn } from './cutOff'
 import { shouldAlert } from '@core/hud'
 import type { TurnFailure } from '@core/turnFailure'
 import { NO_WORK, helpersQuitWarning, isRunning, mercWork, runningMercCount, type MercList, type MercWork } from '@core/subagents'
@@ -110,6 +111,24 @@ export function helperQuitReasons(
   return said ? [said] : []
 }
 
+/** The quit warning names this many panes, and then says how many more. */
+const QUIT_NAMES = 4
+
+/**
+ * THE AGENTS IN THE MIDDLE OF A TURN, as the quit warning words them: the panes whose card says WORKING for the agent's own
+ * turn, as EJECT asks. One that is WORKING only for what it started is named by that work's own line. Null: none.
+ */
+export function agentQuitReason(list: Iterable<Pick<Pane, 'id' | 'slot' | 'kind' | 'running'> & { agent: Pick<Pane['agent'], 'status'>; triaged: Pick<Pane['triaged'], 'status'> }>, parked: (id: string) => boolean): string | null {
+  const names = [...list]
+    .filter((p) => midTurn(p, parked(p.id)))
+    .sort((a, b) => a.slot - b.slot)
+    .map((p) => (p.slot > 0 ? `P${p.slot}` : p.id))
+  const n = names.length
+  if (n === 0) return null
+  const where = n > QUIT_NAMES + 1 ? `${names.slice(0, QUIT_NAMES).join(', ')} and ${n - QUIT_NAMES} more` : names.join(', ')
+  return `${n} agent${n === 1 ? ' is' : 's are'} still working (${where}). Quitting stops ${n === 1 ? 'it' : 'them'}.`
+}
+
 /**
  * WHO THE QUIT'S TEARDOWN MAY RECORD AS STOPPED: a helper of a
  * pane whose process this quit stops (`roots`) and whose helpers were read
@@ -157,6 +176,8 @@ const oldFailure = (pane: Pane): boolean => (pane.lastReading?.turn?.at ?? Infin
 const IGNORED: ReadonlySet<StatusWhy> = new Set<StatusWhy>(['typing', 'redraw', 'boot', 'keepalive', 'brief'])
 /** The last one logged per pane, so a spell of it is one line. */
 const ignoredBefore = new WeakMap<Pane, StatusWhy | null>()
+/** Since when a pane that was cut off is in front of its owner. */
+const cutInFront = new WeakMap<Pane, number>()
 /** The agent's own word last tick, so a change in it alone still reaches the board. */
 const agentBefore = new WeakMap<Pane, SessionStatus>()
 /** The last HELP override logged per pane, so a spell of it is one line. */
@@ -251,6 +272,19 @@ export function evaluateStatuses(deps: StatusDeps, now: number): boolean {
     // work and then DONE. Only one of these makes the pane's DONE a completion.
     if ((pane.agent.status === 'working' && agent.status !== 'working') || (deps.successes?.(pane) ?? 0) > 0) pane.liveSuccess = true
     pane.agent = agent
+    // CUT OFF WHEN harNES CLOSED (core/cutOff): said until it works again, and news until its owner has had it open.
+    if (pane.cutOff && agent.status === 'working') {
+      delete pane.cutOff
+      changed = true
+    } else if (pane.cutOff && !pane.cutOff.seen && deps.isVisible(pane.id)) {
+      // On the stage as harNES came back, nobody opened it: read once somebody has touched the Mac with it in front of them.
+      const from = cutInFront.get(pane) ?? now
+      cutInFront.set(pane, from)
+      if (seenTo !== null && seenTo > from) {
+        pane.cutOff.seen = true
+        changed = true
+      }
+    }
     // THE PANE'S WORD: the agent's turn and every piece of work it started.
     // See core/cardStatus paneStatus. Everything downstream reads this.
     const work = deps.work?.(pane) ?? NO_WORK

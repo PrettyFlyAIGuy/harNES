@@ -9,7 +9,7 @@
  * harNES quit in between, the rows come back rather than go unseen.
  */
 
-import { askKey, type QuestAsks } from '@core/questView'
+import { askKey, type QuestAsk, type QuestAsks } from '@core/questView'
 import type { QuestPick } from '@core/quests'
 
 export const UNDO_MS = 10_000
@@ -68,7 +68,7 @@ export class HiddenQuests {
   /** What main said of each quest, with the hidden ones filed. */
   over(asks: QuestAsks | undefined): QuestAsks | undefined {
     if (this.steps.length === 0 && this.told.size === 0) return asks
-    const out: Record<string, number | null | 'filed'> = { ...asks }
+    const out: Record<string, QuestAsk> = { ...asks }
     for (const h of this.steps) for (const p of h.picks) out[keyOf(p)] = 'filed'
     for (const k of this.told.keys()) out[k] = 'filed'
     return out

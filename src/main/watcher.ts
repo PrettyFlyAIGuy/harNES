@@ -17,6 +17,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { newestTurn, type NewestTurn } from '@core/turnFailure'
+import type { Deciding } from './deciding'
 import {
   dropPartialFirstLine,
   parseJsonl,
@@ -44,6 +45,7 @@ import {
   DIED_WAITED_FOR,
   callKey,
   foregroundResult,
+  helperStops,
   type HelperNotice,
   noteReturned,
   foldDeliveries,
@@ -377,6 +379,8 @@ export interface SessionReading {
   contextWindowUnknown?: boolean
   /** The permission mode the session recorded, newest first; null before it has. See core/startFlags. */
   access?: AccessReading | null
+  /** When the record said so; null when it has no time for it (Claude: see `turn`). */
+  accessAt?: number | null
 }
 
 /** A subagent file written this recently is looked at every pass. */
@@ -1482,7 +1486,7 @@ export class SessionWatcher {
           const lineAt = carryAt + at
           at = nl + 1
           // A HELPER IT RAN CAME BACK (core/subagents AgentFacts.returned): a tool result, which nothing else here wants.
-          if (line.includes('"tool_use_id"') && ((line.includes('"toolUseResult"') && line.includes('"agentId"')) || line.includes(DIED_WAITED_FOR))) {
+          if (line.includes('"tool_use_id"') && ((line.includes('"toolUseResult"') && line.includes('"agentId"')) || line.includes(DIED_WAITED_FOR) || line.includes('"inlineHandback"'))) {
             const e = parseLine(line.toString('utf8'))
             const back = e ? foregroundResult(e as Record<string, unknown>) : null
             if (back) noteReturned(facts, back)
@@ -1717,6 +1721,8 @@ export class SessionWatcher {
       if (meta.toolUseId) this.callOf.set(key, meta.toolUseId)
       const child = transcriptName ? await this.childFacts(key, path.join(this.subagentsDir, transcriptName)) : null
       if (transcriptName && !child) childrenOk = false
+      if (transcriptName && !child) this.unreadKeys.add(key)
+      else this.unreadKeys.delete(key)
       // RESULT's index follows the record off the click (keepReport).
       if (child && transcriptName) this.keepReport(path.join(this.subagentsDir, transcriptName))
       // A COUNT FROM THE TAIL ONLY IS NO TOTAL: none is published.
@@ -1843,6 +1849,7 @@ export class SessionWatcher {
    * show: those read and not cleared, then those only a record still holds.
    */
   private settleRecords(entries: MercEntry[]): Mercenary[] {
+    this.quests.noteHelperStops(this.sessionId, this.owner.profile, helperStops(this.parent))
     const now = Date.now()
     const o = this.owner
     const observed: QuestRecord[] = []
@@ -1994,6 +2001,20 @@ export class SessionWatcher {
    * not be read in full, `complete` otherwise. The quit warning never counts a
    * cold or partial pane as having nothing at work.
    */
+  /** Records of helpers that could not be read at the last look. */
+  private readonly unreadKeys = new Set<string>()
+
+  /**
+   * WHAT SAYS WHETHER THIS HELPER'S LAUNCHER WAS TOLD (main/deciding): this session's transcript, and with `agentId` the
+   * helper's own record too. Another helper's that cannot be read decides nothing here.
+   */
+  deciding(agentId: string | null): Deciding | null {
+    const at = `${this.parentReadThrough()}`
+    const key = agentId === null ? null : agentKey(agentId)
+    if (this.parentFailed || (key !== null && this.unreadKeys.has(key))) return { state: 'blocked', at }
+    return this.last && this.parentComplete ? null : { state: 'reading', at }
+  }
+
   helperCoverage(): 'cold' | 'partial' | 'complete' {
     if (!this.last) return 'cold'
     return this.complete && this.parentComplete && this.childrenOk ? 'complete' : 'partial'

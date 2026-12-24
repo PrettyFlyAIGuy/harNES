@@ -49,7 +49,7 @@ function world(o: { from?: number; saved?: unknown; paneHere?: boolean } = {}) {
   return {
     w, f, row, told, list: () => deps.procs!(0),
     scan: async (n = 1) => { for (let i = 0; i < n; i++) { w.now += 3_000; if (w.prints && w.server) w.output = w.now - 500; await f.scanNow() } },
-    close: (by: 'owner' | 'itself') => { const died = panes.get('p1')?.diedAt; for (const fn of heard) fn({ paneId: 'p1', label: 'P1 W', by, sessions: [{ transcript: FILE, owner: 'proved' }], ...(died ? { died } : {}) }); panes.delete('p1') },
+    close: (by: 'owner' | 'itself', more: object = {}) => { const died = panes.get('p1')?.diedAt; for (const fn of heard) fn({ paneId: 'p1', label: 'P1 W', by, sessions: [{ transcript: FILE, owner: 'proved' }], ...(died ? { died } : {}), ...more }); panes.delete('p1') },
     /** Its agent dies, its pane stays; or its agent is launched again. */
     dies: () => { panes.get('p1')!.diedAt = w.now }, opened: () => { panes.get('p1')!.diedAt = null },
     record: () => savedQuestRecords({ shells: f.persist!() })[0] ?? null,
@@ -139,6 +139,26 @@ describe('the owner closes the pane', () => {
     y.w.server = false
     for (let i = 0; i < 100; i++) { await y.scan(); expect(y.row()?.stand ?? 'gone').not.toBe('needs-you') }
     expect(y.told.at(-1)![0]).toBe('stopped')
+  })
+})
+
+describe('the eject says which processes it signalled', () => {
+  it('its server among them: it leaves the close’s list, and is STOPPED by the close', async () => {
+    const x = await running()
+    const over: string[] = []
+    x.close('owner', { stopped: [900], over: (k: string, id: string) => void over.push(`${k}|${id}`) }); x.w.server = false
+    expect(over).toEqual(['shells|bfern0001'])
+    await x.scan(2)
+    expect(x.row()).toMatchObject({ why: 'closed' })
+  })
+  it('its server not reached, and gone seconds later: never said to be stopped by the close; it asks', async () => {
+    const x = await running()
+    const over: string[] = []
+    x.close('owner', { stopped: [1234], over: (_k: string, id: string) => void over.push(id) }); x.w.server = false
+    expect(over).toEqual([])
+    await x.scan(30)
+    expect(x.row()).toMatchObject({ stand: 'needs-you' })
+    expect(x.row()!.why).not.toBe('closed')
   })
 })
 

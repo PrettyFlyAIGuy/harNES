@@ -27,7 +27,7 @@ export interface LastSession {
 const READS_MAX = 400
 
 /** Read it to its end. False when it could not be read whole: what the records hold is then all there is. */
-export async function readToEnd(s: LastSession, quests: QuestStore, changed: () => void = () => {}): Promise<boolean> {
+export async function readToEnd(s: LastSession, quests: QuestStore, changed: () => void = () => {}, at: (through: number) => void = () => {}): Promise<boolean> {
   const w = new SessionWatcher(s.sessionId, s.slug, changed, s.root, s.noticeDir, quests, s.files)
   try {
     w.setOwner(s.owner)
@@ -40,6 +40,7 @@ export async function readToEnd(s: LastSession, quests: QuestStore, changed: () 
       const now = w.parentReadThrough()
       still = now === through ? still + 1 : 0
       through = now
+      at(now)
     }
     return false
   } catch {

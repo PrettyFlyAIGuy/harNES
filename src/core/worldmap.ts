@@ -11,6 +11,7 @@
  */
 
 import type { Session, SessionStatus, World, WorldLevel } from '@shared/types'
+import { globalMercCount } from './subagents'
 
 export interface DiscoveredSession {
   sessionId: string
@@ -143,7 +144,9 @@ export function buildWorlds(input: BuildWorldsInput): World[] {
       ...(typeof s.slot === 'number' ? { slot: s.slot } : {}),
       status: s.status,
       live: true,
-      mercs: (s.mercs ?? []).length,
+      ...(s.standby ? { standby: true } : {}),
+      // At work now, as the top bar counts them: finished ones are nobody's to find here.
+      mercs: globalMercCount([s]),
       lastUsedMs: Number.MAX_SAFE_INTEGER, // live beats every historical session
     })
   }
@@ -174,12 +177,14 @@ export function buildWorlds(input: BuildWorldsInput): World[] {
     if (!keepAll && !hasLive && !isUserProject(w.path)) continue
     // Newest first, so the cap keeps what you are most likely to want.
     const ordered = [...w.levels].sort((a, b) => b.lastUsedMs - a.lastUsedMs)
+    // Every open pane is shown, however many a project has: the map counts them.
+    const shown = cap > 0 ? Math.min(ordered.length, Math.max(cap, ordered.filter((l) => l.live).length)) : ordered.length
     worlds.push({
       projectSlug: slug,
       name: worldName(w.path),
       path: w.path,
-      levels: cap > 0 ? ordered.slice(0, cap) : ordered,
-      overflow: cap > 0 ? Math.max(0, ordered.length - cap) : 0,
+      levels: ordered.slice(0, shown),
+      overflow: ordered.length - shown,
     })
   }
 

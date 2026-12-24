@@ -48,11 +48,11 @@ describe('what cannot be proved is said, not guessed', () => {
     expect(html).not.toContain('·')
   })
 
-  it('work no pane owns has its own PANE CLOSED box, labelled with the pane it was in', () => {
+  it('work no pane owns has a box of its own, by the name of the pane it was in', () => {
     const orphan = merc('0000000000000009', 'working', { label: 'Orphaned build', owner: { state: 'detached', label: 'P2 SITE' } })
     const html = draw([], { orphans: [{ id: ORPHAN_DETACHED, title: 'DETACHED', mercs: [orphan] }] })
     expect(html).toContain('Orphaned build')
-    expect(html).toContain('PANE CLOSED')
+    expect(html).toContain('<span class="qsec-word">SITE</span>')
     // Below the two sections, in its own window: the row is at work there.
     expect(html.indexOf('Orphaned build')).toBeGreaterThan(html.indexOf('class="qgroup qorphan"'))
   })

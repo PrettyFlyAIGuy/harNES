@@ -10,11 +10,12 @@
  * final: most of a board where nobody had typed yet.
  */
 
-import { DEFAULT_AGENT_ID } from '../agents'
+import type { CutOff } from '@core/cutOff'
+import { DEFAULT_AGENT_ID, getAdapter } from '../agents'
 import { pruneLayout, reconcileCaps, type PersistedLayout, type PersistedPane } from '@core/layout'
 import { compactSlots, dropCompanionPins, reconcile } from '@core/stage'
 import type { PaneGroup } from '@core/groups'
-import { lostChatSay, restoresOnStandby } from '@core/standby'
+import { codexChatSay, lostChatSay, restoresOnStandby, untoldChatSay } from '@core/standby'
 import type { LayoutSlice } from '@core/slices'
 import type { PaneCaps } from '@shared/types'
 import type { Board } from './board'
@@ -47,6 +48,8 @@ export interface RestoreDeps {
    * new one), or 'unknown' (it could not be checked: parked, tried when opened).
    */
   isResumable(pane: PersistedPane): boolean | 'unknown'
+  /** Which of them were cut off in the middle of a turn (main/cutOff). */
+  cutOff?(layout: PersistedLayout): Promise<ReadonlyMap<string, CutOff>>
   createSession(cwd: string, account: string | null, opts: CreateOptions): Promise<string>
   /** A pane whose creation threw before it reached the board: put back, parked (lifecycle keepUnstarted). */
   keepUnstarted?(cwd: string, account: string | null, opts: CreateOptions): void
@@ -122,6 +125,8 @@ export function createRestore(deps: RestoreDeps): Restore {
        * numbers change, and only ever to 1..n.
        */
       const seated = compactSlots(usable.panes)
+      // Read before any of them is started: a resumed agent may write in its chat.
+      const cut = (await deps.cutOff?.(usable).catch(() => null)) ?? new Map<string, CutOff>()
       for (const p of seated) {
         const member = deps.member(usable, p.id)
         const { caps, grouped } = member
@@ -130,13 +135,19 @@ export function createRestore(deps: RestoreDeps): Restore {
         // A board saved before round 7 has no resumeId: the id is both.
         const saved = p.resumeId === undefined ? p.id : p.resumeId
         // NEVER RESUMED ONCE IT IS GONE: Claude Code would open on an error.
-        const lost = gone.has(p.id) ? { id: saved ?? p.id, say: lostChatSay({ model: p.firstModel, prompted: p.lastPromptAt }) } : null
+        const was = { model: p.firstModel, prompted: p.lastPromptAt }
+        const lost = gone.has(p.id) ? { id: saved ?? p.id, say: lostChatSay(was) } : null
+        // A new chat, with nothing found gone: said too. No id: which one it had is not known.
+        const fresh = getAdapter(p.agentId ?? DEFAULT_AGENT_ID).identity === 'discover' ? { id: p.id, say: codexChatSay(was) }
+          : saved === null ? { id: '', say: untoldChatSay(was) } : null
+        const note = lost ?? (fresh?.say ? fresh : null)
         const resumeId = lost ? null : saved
         const opts: CreateOptions = {
-          resumeId, ...(resumeId !== p.id ? { paneId: p.id } : {}), ...(lost ? { lostChat: lost } : {}), slot: p.slot, railPinned: p.railPinned, archetype: p.archetype, randomClass: p.randomClass ?? null,
+          resumeId, ...(resumeId !== p.id ? { paneId: p.id } : {}), ...(note ? { lostChat: note } : {}), slot: p.slot, railPinned: p.railPinned, archetype: p.archetype, randomClass: p.randomClass ?? null,
           firstModel: p.firstModel ?? null,
           label: p.label ?? null, lastPromptAt: p.lastPromptAt ?? null, lastActivityAt: p.lastActivityAt ?? null,
           ...(p.diedAt ? { diedAt: p.diedAt } : {}),
+          ...(cut.has(p.id) && !note ? { cutOff: cut.get(p.id)! } : {}),
           agentId: p.agentId ?? DEFAULT_AGENT_ID, model: p.model ?? 'auto', effort: p.effort ?? null,
           // Launched the way it was: its own saved capabilities, or what the
           // features say for a board saved before those existed.
@@ -161,10 +172,7 @@ export function createRestore(deps: RestoreDeps): Restore {
       }
       // Applied AFTER every pane exists: setting a stage against a half-built party
       // would reconcile the absent ones away.
-      board.stage = reconcile(
-        { active: usable.stage.active, pinned: [...usable.stage.pinned] },
-        [...panes.keys()],
-      )
+      board.stage = reconcile(usable.stage, [...panes.keys()])
       deps.restored(usable)
       // HEALED, not restored as saved. A board saved while a summon PINNED its
       // partner kept that partner beside every pane you switched to. A duo now

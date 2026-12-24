@@ -4,8 +4,10 @@ about: Something harNES could do
 labels: enhancement
 ---
 
-**What you are trying to do**
+**What problem would it solve?**
 
-**What would help**
+**What do you do today instead?**
 
-**What you do today instead**
+**What would you build, if you already have an idea?**
+
+Please wait for a yes before you build it. CONTRIBUTING.md says what fits harNES.

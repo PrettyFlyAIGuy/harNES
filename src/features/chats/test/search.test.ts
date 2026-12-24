@@ -174,3 +174,16 @@ it('limits a named account to its own Claude logs and excludes shared Codex sess
   const host = { panes: new Map([['p', p]]), board: { stage: { active: 'p' } } } as unknown as MainHost
   expect(searchContext(host, 'p')?.roots).toEqual({ claude: path.join(configDir, 'projects'), codex: undefined })
 })
+it('with no pane open, looks in the standard login, and only then', () => {
+  const host = (active: string | null) => ({ panes: new Map(), board: { stage: { active } } }) as unknown as MainHost
+  const ctx = searchContext(host(null), '')
+  expect(ctx?.roots.claude).toBe(path.join(os.homedir(), '.claude', 'projects'))
+  expect(ctx?.roots.codex).toBeTruthy()
+  expect(searchContext(host('p'), '')).toBeNull()
+})
+it('with no pane open, every project is searched', async () => {
+  const find = createChatSearch(() => true, (id) => (id === '' ? { folder: '', roots: { claude: path.join(root, 'claude'), codex: path.join(root, 'codex') } } : null))
+  log(path.join(claude, 'one.jsonl'), [c('blue bird at home')])
+  const all = await find(true, { op: 'search', query: { ...query, pane: '', scope: 'all' } })
+  expect(all.ok && all.hits.length).toBeGreaterThan(0)
+})

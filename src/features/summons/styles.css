@@ -333,3 +333,5 @@
 
 /* HANDHELD: the chosen model and the step it is at, filled (renderer/styles.css). */
 :root[data-system="gb-01"] :is(.pq .railbtn[aria-pressed="true"], .pq-pip.p-now) { background: var(--hn-text); border-color: var(--hn-text); color: var(--hn-bg); }
+/* The agent it would bring in is not on this Mac: said, and not to be pressed. */
+.sm-anchor > .stage-eject:disabled { opacity: 0.7; background: var(--hn-bg); color: var(--hn-text-dim); cursor: help; }

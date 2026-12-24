@@ -32,6 +32,8 @@
 .chat-options { flex-wrap: wrap; }
 .chat-options div { display: flex; gap: 4px; }
 .chat-options button[aria-pressed=true] { background: var(--hn-text); color: var(--hn-bg); border-color: var(--hn-text); }
+.chat-login { margin: 12px 0 0; font-size: 14px; line-height: 1.4; color: var(--hn-text); text-wrap: pretty; }
+.chat-options button:disabled { opacity: 0.7; cursor: default; }
 .chat-content { display: grid; grid-template-columns: minmax(240px, 38%) 1fr; overflow: hidden; }
 .chat-results, .chat-turns { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
 .chat-results { border-right: var(--edge); }

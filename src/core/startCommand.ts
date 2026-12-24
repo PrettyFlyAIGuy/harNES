@@ -272,7 +272,8 @@ export function startNotes(start: ParsedStart, rules: StartRules, found: boolean
   const notes: string[] = []
   for (const e of start.errors) notes.push(`${e} harNES starts plain ${rules.binary}.`)
   if (found === false && !missing && start.errors.length === 0 && start.binary !== rules.binary) {
-    notes.push(`${start.binary} is not on your PATH, so harNES starts ${rules.binary}.`)
+    // A path is not looked up on the PATH: nothing is there.
+    notes.push(`${start.binary.includes('/') ? `There is no program at ${start.binary}` : `${start.binary} is not on your PATH`}, so harNES starts ${rules.binary}.`)
   }
   for (const i of start.ignored) notes.push(`Left out ${i}`)
   for (const r of rules.sometimes) {

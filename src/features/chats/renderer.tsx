@@ -75,6 +75,19 @@ function Preview({ hit, term }: { hit: Hit; term: string }) {
   )
 }
 
+/**
+ * WITH NO PANE OPEN ONLY THE STANDARD LOGIN IS SEARCHED (main searchContext). Whoever
+ * has another is told, or a chat closed there would read as gone.
+ */
+export function LoginLine({ pane, logins }: { pane: string; logins: readonly string[] }) {
+  if (pane || logins.length === 0) return null
+  return (
+    <p className="chat-login" role="note">
+      Searching your standard login only. To search {logins.length === 1 ? `"${logins[0]}"` : 'another'}, open a pane with that login first.
+    </p>
+  )
+}
+
 function Search({
   pane,
   folder,
@@ -82,6 +95,7 @@ function Search({
   seed,
   close,
 }: {
+  /** '' when no pane is open: every project then, with the standard login. */
   pane: string
   folder: string
   account?: string | null
@@ -92,7 +106,7 @@ function Search({
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [text, setText] = useState(seed)
-  const [scope, setScope] = useState<Query['scope']>('project')
+  const [scope, setScope] = useState<Query['scope']>(pane ? 'project' : 'all')
   const [speaker, setSpeaker] = useState<Query['speaker']>('both')
   const [hits, setHits] = useState<Hit[]>([])
   const [chosen, choose] = useState(0)
@@ -100,6 +114,10 @@ function Search({
   const [retry, setRetry] = useState(false)
   const [attempt, restart] = useState(0)
   const [more, setMore] = useState<(() => void) | null>(null)
+  const [logins, setLogins] = useState<string[]>([])
+  useEffect(() => {
+    if (!pane) void window.harnes.listAccounts().then((l) => setLogins(l ?? []), () => {})
+  }, [pane])
   const term = text.trim()
   useEffect(() => {
     const d = dialog.current!
@@ -148,7 +166,7 @@ function Search({
           if (!reply.ok) {
             fail(
               reply.error === 'stale'
-                ? 'Search expired or profile changed. Search again.'
+                ? 'Search expired or login changed. Search again.'
                 : 'Couldn’t read chats. Try again.',
             )
             return
@@ -255,7 +273,7 @@ function Search({
           />
           <div className="chat-options silk">
             <div role="group" aria-label="Search scope">
-              <button title={folder} aria-pressed={scope === 'project'} onClick={() => setScope('project')}>
+              <button title={pane ? folder : 'No pane is open'} disabled={!pane} aria-pressed={scope === 'project'} onClick={() => setScope('project')}>
                 This project
               </button>
               <button aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
@@ -270,6 +288,7 @@ function Search({
               ))}
             </div>
           </div>
+          <LoginLine pane={pane} logins={logins} />
         </div>
         {hit && term ? (
           <div className="chat-content">
@@ -323,7 +342,7 @@ function Search({
                 : pending
                   ? 'Looking through saved conversations on this Mac.'
                   : scope === 'project'
-                    ? 'Try a shorter phrase or search all projects in this profile.'
+                    ? 'Try a shorter phrase or search all projects with this login.'
                     : 'Search looks for the words in order. Try a shorter phrase.'}
             </p>
           </div>
@@ -342,11 +361,12 @@ export const chatsRenderer: RendererFeature = {
   useFeature({ snap, activeSession }) {
     const [open, setOpen] = useState<{ id: string; seed: string } | null>(null)
     const active = activeSession ?? snap.terminals.find((t) => t.id === snap.stage.active)
-    const id = active?.id
+    // WITH NO PANE OPEN TOO: a chat just closed is looked for exactly then.
+    const id = active?.id ?? ''
     useEffect(() => {
       setOpen(null)
     }, [id])
-    if (!active || !id || typeof window === 'undefined' || typeof api()?.searchChats !== 'function') return { keyHints: KEY_HINTS }
+    if ((!active && snap.stage.active) || typeof window === 'undefined' || typeof api()?.searchChats !== 'function') return { keyHints: KEY_HINTS }
     const show = () =>
       setOpen({
         id,
@@ -377,7 +397,7 @@ export const chatsRenderer: RendererFeature = {
         open?.id === id ? (
           <Search
             pane={id}
-            folder={active.cwd}
+            folder={active?.cwd ?? ''}
             account={activeSession?.account}
             seed={open.seed}
             close={() => setOpen(null)}

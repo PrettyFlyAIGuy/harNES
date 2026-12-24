@@ -85,7 +85,7 @@ export function WorldMap({
     return () => window.removeEventListener('keydown', onKey)
   }, [worlds, cursor, onClose])
 
-  const runningCount = worlds.reduce((n, w) => n + liveLevels(w).length, 0)
+  const openCount = worlds.reduce((n, w) => n + liveLevels(w).length, 0)
   const selected = worlds[Math.min(cursor, worlds.length - 1)]
 
   return (
@@ -93,7 +93,7 @@ export function WorldMap({
       <div className="map-title">
         WORLD MAP
         <span className="qcard-meta" style={{ marginLeft: 16 }}>
-          <span className="count">{runningCount} RUNNING</span>
+          <span className="count">{openCount} OPEN</span>
           <span className="count">{worlds.length} PROJECTS</span>
           <span className="kw"><b>ARROWS</b> CHOOSE</span>
           {selected ? <span className="kw"><b>ENTER</b> {openWords(selected).verb}</span> : null}
@@ -128,7 +128,7 @@ export function WorldMap({
           <span className="d-meta">
             {liveLevels(selected).length > 0
               ? liveLevels(selected)
-                  .map((l) => `${l.slot ? `P${l.slot}${NBSP}` : ''}${l.status.toUpperCase()}${l.mercs ? `${GAP}${l.mercs}${NBSP}mercs` : ''}${GAP}${l.label}`)
+                  .map((l) => `${l.slot ? `P${l.slot}${NBSP}` : ''}${l.standby ? 'STANDBY' : l.status.toUpperCase()}${l.mercs ? `${GAP}${l.mercs}${NBSP}${l.mercs === 1 ? 'merc' : 'mercs'} at work` : ''}${GAP}${l.label}`)
                   .join(GAP)
               : `last: ${mostRecentLevel(selected) ? ago(mostRecentLevel(selected)!.lastUsedMs, now) : 'never'}`}
             {GAP}

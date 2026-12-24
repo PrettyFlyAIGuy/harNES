@@ -7,13 +7,14 @@
  * tool's hardest renderer bugs and is not adopted here.
  */
 
+import { CUT_OFF_SAY, CUT_OFF_SHORT } from '@core/cutOff'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { isImageAttachment } from '@core/attachments'
 import '@xterm/xterm/css/xterm.css'
-import { START_COLS, START_ROWS } from '@core/stage'
+import { HELD_ALONE, START_COLS, START_ROWS } from '@core/stage'
 import { systemToXtermTheme, terminalFontFamily } from '@core/theme'
 import { FLOW_ACK_EVERY } from '@core/flow'
 import { DEFAULT_SCROLLBACK } from '@core/settings'
@@ -28,6 +29,7 @@ import { useLedgerFit } from './useLedgerFit'
 import { runsOnLine, runsOnParts } from '@core/runsOn'
 import { COPY_FAILED_NOTICE } from '@core/worktree'
 import { agentHears, takeFocus } from '../keyboard'
+import { kept } from '../keeper'
 import { rlog } from '../log'
 import type { NotRunning, Session, StagePane } from '@shared/types'
 import { getAdapter } from '../../agents'
@@ -88,6 +90,7 @@ export const stageTerminals = {
   type(el: Element, text: string): void {
     for (const h of terminals.values()) if (h.term.element?.contains(el)) return h.term.input(text, true)
   },
+  put(id: string, text: string): void { terminals.get(id)?.term.input(text, true) },
 }
 
 export function getTerminal(sessionId: string): Terminal | undefined {
@@ -145,7 +148,8 @@ export function ensureTerminal(sessionId: string, systemId: string, font: Termin
   // rendered rows, and main opens them in the default browser - never inside
   // the app, which has no business rendering a web page.
   term.loadAddon(new WebLinksAddon((_e, uri) => void window.harnes.openUrl(uri)))
-  term.onData((data) => window.harnes.write(sessionId, data))
+  // Not yet the agent's, while it starts or asks its first question: renderer/keeper.
+  term.onData((data) => { if (!kept(sessionId, data)) window.harnes.write(sessionId, data) })
   // WHOSE KEY IT IS, asked before the terminal reads it (renderer/keyboard): not
   // the agent's while a screen or menu is open, nor when it is harNES's own chord.
   term.attachCustomKeyEventHandler((e) => {
@@ -445,6 +449,7 @@ export function Stage({
   menuItems,
   starting = false,
   split = false,
+  held = false,
 }: {
   /**
    * More than one pane on the stage. The ledger is one row here too (see
@@ -452,6 +457,8 @@ export function Stage({
    * the tallest, so the terminals in a split all start on the same line.
    */
   split?: boolean
+  /** The active pane, held open by SPLIT: it stays when another card is clicked. */
+  held?: boolean
   /**
    * The agent is booting and has drawn nothing yet: woken from STANDBY or just
    * loaded. A plate says so, because a blank terminal after a click reads as
@@ -592,6 +599,14 @@ export function Stage({
     return () => ro.disconnect()
   }, [session?.id, systemId, terminalFont, terminalFontSize])
 
+  /** A pane that was beside the active one and is now the one you are in: nothing above mounts again, so it takes the keyboard here. */
+  const wasPinned = useRef(pinned)
+  useEffect(() => {
+    const took = wasPinned.current && !pinned
+    wasPinned.current = pinned
+    if (took && session) terminals.get(session.id)?.term.focus()
+  }, [pinned, session?.id])
+
   useEffect(() => {
     applyTerminalTheme(systemId, terminalFont, terminalFontSize)
   }, [systemId, terminalFont, terminalFontSize])
@@ -711,6 +726,9 @@ export function Stage({
                 since the two senses of "pin" were separated. The word PIN is
                 retired; a favorite is a star. */}
             {pinned ? <span className="skey stage-split">SPLIT</span> : null}
+            {/* LIT AT THE PRESS. Until another card is clicked nothing else on the stage
+                moves, and SPLIT read as doing nothing (2026-12-23). */}
+            {held ? <span className="skey stage-split held">SPLIT</span> : null}
             {/* P, for every pane. The slot is DIM and the name BRIGHT, which is
                 the separation a dot was standing in for. */}
             <span
@@ -776,6 +794,8 @@ export function Stage({
       </div>
       {/* It came back without its chat. A line of its own: the title bar has no room for a sentence. */}
       {agent?.lostChat ? <div className="stage-note" role="status">{agent.lostChat}</div> : null}
+      {agent?.cutOff && !agent.notStarted ? <div className="stage-note" role="status" title={CUT_OFF_SAY}><span className="stage-note-long">{CUT_OFF_SAY}</span><span className="stage-note-short">{CUT_OFF_SHORT}</span></div> : null}
+      {held && !split ? <div className="stage-note" role="status" title={HELD_ALONE.join(' ')}>{HELD_ALONE[0]} <span className="stage-note-more">{HELD_ALONE[1]}</span></div> : null}
       <div className="term" ref={hostRef}>
         {/* Over the terminal, never instead of it: the terminal is attached
             and focused underneath, so the first thing the agent draws replaces

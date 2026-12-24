@@ -334,6 +334,11 @@ export function freshConversationExists(
   }
 }
 
+/** Did a harNES that keeps closes save this board (core/layout closes)? A layout that is there and cannot be read may have been. */
+export function layoutKeptCloses(file: string = layoutPath()): boolean {
+  try { return (JSON.parse(fs.readFileSync(file, 'utf8')) as { closes?: unknown } | null)?.closes === true } catch (err) { return (err as NodeJS.ErrnoException)?.code !== 'ENOENT' }
+}
+
 /**
  * THE SAVED LAYOUT AS IT IS NOW, with no side effect: no hold, no
  * setting aside. Null for anything but a whole file that parses (missing,

@@ -8,6 +8,7 @@ import { loadNoticeIndex, saveNoticeIndex } from '../src/main/noticeIndex'
 import { readViaAdapter } from '../src/main/reading'
 import { printBefore, readLinesFrom } from '../src/main/recordFile'
 import { SessionWatcher, scanTaskNotices } from '../src/main/watcher'
+import { clearDir } from './helpers/clearDir'
 import { makePane } from './helpers/pane'
 
 const readIdOf = async (f: string, through: number) => { const st = fs.statSync(f); return { dev: st.dev, ino: st.ino, print: await printBefore(f, through), printAt: through } }
@@ -15,7 +16,7 @@ const readIdOf = async (f: string, through: number) => { const st = fs.statSync(
 
 let dir: string
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'follow-')) })
-afterEach(() => { vi.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }) })
+afterEach(async () => { vi.restoreAllMocks(); await clearDir(dir) })
 
 const event = (type: string, extra: object = {}) => JSON.stringify({ type: 'event_msg', payload: { type, ...extra } })
 const tokens = (n: number) => event('token_count', { info: { total_token_usage: { total_tokens: n }, model_context_window: 1000 } })

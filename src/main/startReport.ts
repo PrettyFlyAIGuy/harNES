@@ -5,10 +5,11 @@
  * only main knows, the panes and what their processes printed.
  *
  * Kept for the life of the run, so closing the pane does not take the answer
- * with it. Not saved: a restart starts from "after the next new pane".
+ * with it. What the newest line was seen to do is saved with the board
+ * (startSeen), so a restart or an update does not forget it.
  */
 
-import { describeAccess, plainLines, type AccessReading, type StartFailure, type StartObservation } from '@core/startFlags'
+import { cleanStartSeen, describeAccess, plainLines, sameLine, usualOf, type AccessReading, type StartFailure, type StartObservation, type StartSeen } from '@core/startFlags'
 import { lastLines, signalText } from '@core/agentEnd'
 import { isProof } from '@core/chatOwner'
 import { getAdapter } from '../agents'
@@ -22,6 +23,21 @@ export const BOOT_BYTES = 8_000
 /** By agent, then by pane and launch time. */
 const remembered = new Map<string, Map<string, StartObservation>>()
 const failures = new Map<string, StartFailure>()
+/** By agent: the newest line a pane reported on, and what panes on it ran with. From the saved board until one reports in this run. */
+let seen: StartSeen = {}
+export const startSeen = (): StartSeen => seen
+export const loadStartSeen = (saved: StartSeen | undefined): void => { seen = { ...cleanStartSeen(saved), ...seen } }
+
+/**
+ * Does its record say what THIS start ran with? A conversation opened again
+ * still shows the mode of its last run until a turn has begun in this one, and
+ * a read-only partner runs read-only whatever the line says.
+ */
+function ofThisStart(p: Pane): boolean {
+  if (!p.launched || p.caps?.readOnly) return false
+  const at = p.lastReading?.accessAt ?? p.lastReading?.turn?.at ?? 0
+  return !p.launched.resumed || at >= p.launched.at
+}
 
 /** The pane's agent label, as CONFIG names it: "CODEX", "CLAUDE". */
 function labelOf(agentId: string): string {
@@ -68,7 +84,7 @@ export function startObservations(panes: Iterable<Pane>): Record<string, StartOb
     remembered.set(id, held)
     const live = new Set<string>()
     for (const p of all) {
-      if (p.kind !== 'agent' || p.agentId !== id || !p.launched || p.demo) continue
+      if (p.kind !== 'agent' || p.agentId !== id || !p.launched || p.demo || !ofThisStart(p)) continue
       const access: AccessReading | null = p.lastReading?.access ?? null
       if (!access) continue
       const key = `${p.id}:${p.launched.at}`
@@ -86,6 +102,11 @@ export function startObservations(panes: Iterable<Pane>): Record<string, StartOb
     // A newer pane that got as far as its first turn started fine: the failure is old news.
     const f = failures.get(id)
     if (f && list[0] && list[0].launchedAt > f.launchedAt) failures.delete(id)
+    const newest = list[0]
+    if (newest?.access) seen = { ...seen, [id]: { line: newest.line, access: usualOf(list.filter((o) => sameLine(o.line, newest.line)))!.access! } }
+    // From an earlier run, and only while no pane of this one has reported on that line.
+    const was = seen[id]
+    if (was && !out[id]!.some((o) => sameLine(o.line, was.line))) out[id]!.push({ slot: 0, agentLabel: labelOf(id), launchedAt: 0, before: true, ...was })
   }
   return out
 }
@@ -166,5 +187,6 @@ export function dismissFailure(agentId: string): void {
 /** Tests only. */
 export function resetStartReport(): void {
   remembered.clear()
+  seen = {}
   failures.clear()
 }

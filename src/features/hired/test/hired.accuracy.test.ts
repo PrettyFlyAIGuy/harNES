@@ -542,6 +542,6 @@ describe('restore and eject', () => {
     b.eject('p1', 'P1 SITE')
     // 2026-12-21: the finished job nobody collected (its answer never reached its launcher, a minute old) goes
     // DETACHED too, so closing the pane cannot drop it; filed a day past its end.
-    expect(b.view()[ORPHAN_DETACHED]!.map((j) => [j.id, j.owner]).sort()).toEqual([[ID, { state: 'detached', label: 'P1 SITE' }], [ID2, { state: 'detached', label: 'P1 SITE' }]])
+    expect(b.view()[ORPHAN_DETACHED]!.map((j) => [j.id, { state: j.owner?.state, label: j.owner?.label }]).sort()).toEqual([[ID, { state: 'detached', label: 'P1 SITE' }], [ID2, { state: 'detached', label: 'P1 SITE' }]])
   })
 })

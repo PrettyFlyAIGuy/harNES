@@ -7,6 +7,7 @@
  * than adding fields here, so deleting a feature leaves this file alone.
  */
 
+import type { CutOff } from '@core/cutOff'
 import { realFolder } from './realFolder'
 import { BlockedGate, OutputRhythm, ScreenSettle, WorkHold, type Triaged } from '@core/status'
 import type { Archetype } from '@core/archetypes'
@@ -38,6 +39,10 @@ export interface Pane {
   label: string | null
   /** When you last pressed Enter into it. See Session.lastPromptAt and markPrompt. */
   lastPromptAt: number | null
+  /** The ENTER before that one. */
+  promptBefore?: number | null
+  /** Ctrl-Z was typed at its agent: the next one seen in this terminal may be the same, in the middle of a turn. */
+  suspended?: boolean
   /**
    * The chat it is in, for an agent that names its own (Codex): main/agentChats. Null: none yet, or none that is
    * certainly its own. Absent: not looked yet.
@@ -99,6 +104,8 @@ export interface Pane {
    * member sitting at a shell prompt.
    */
   running: string | null
+  /** What runs in this terminal is one of the agent's jobs or chores, not a chat (core/foreground isAgentJob). */
+  agentJob?: boolean
   /** Which adapter reads this pane. Persisted, so it survives a restore. */
   agentId: string
   /**
@@ -143,6 +150,8 @@ export interface Pane {
    * (core/standby lostChatSay), null once the owner has written in it.
    */
   lostChat?: { id: string; say: string | null }
+  /** Its agent was cut off in the middle of a turn when harNES quit, and has not worked since. See core/cutOff. */
+  cutOff?: CutOff
   /** What this pane's process tree is serving. Refreshed by the port scan. */
   ports: PortInfo[]
   /**
@@ -166,8 +175,9 @@ export interface Pane {
    * When its agent's process was last started, and the START line (CONFIG ▸
    * SESSIONS) it was started from. Null until it is: a parked pane has not
    * been. What CONFIG ties an observed permission mode to; see main/startReport.
+   * `resumed`: on a conversation whose record may be older than this start.
    */
-  launched?: { line: string; at: number } | null
+  launched?: { line: string; at: number; resumed?: boolean } | null
   /** It was not started, and why: its card and plate say so until it is. */
   notStarted?: NotRunning | null
   /**
@@ -344,17 +354,14 @@ export function bindingIsGuess(pane: Pick<Pane, 'binding' | 'id' | 'kind' | 'ado
 export const panes = new Map<string, Pane>()
 
 /**
- * Is this shell pane holding a conversation worth saving?
- *
- * Three things have to be true, and the middle one is why this is not just
- * `pane.running`: an agent is in front of the terminal, its transcript has been
- * FOUND (so there is a session id to name), and its adapter can be told which
- * session to open. Codex fails the last one - its resume is an interactive
- * picker - so a Codex terminal stays session-only rather than coming back as a
- * fresh agent wearing the old pane's name.
+ * Is this shell pane worth saving? Yes while an agent is in front of it, also
+ * when its chat is not known: it then comes back in its seat with a new one and
+ * says so (core/standby). It used to be left out without a word: seven panes
+ * were lost in one update. Not for a job (`codex exec`, `claude -p`, a login).
  */
-export function resumableShell(pane: Pane): boolean {
-  return Boolean(pane.running && pane.adoptedId) && getAdapter(pane.agentId).identity === 'assign'
+export function resumableShell(pane: Pick<Pane, 'running' | 'adoptedId' | 'chat' | 'agentJob'>): boolean {
+  // `codex "help me"` and `codex help me` look the same from outside: a chat found in it decides.
+  return Boolean(pane.running && (pane.adoptedId || pane.chat || !pane.agentJob))
 }
 
 /**

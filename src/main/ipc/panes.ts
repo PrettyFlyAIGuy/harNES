@@ -1,5 +1,6 @@
 /** Everything the window does to one pane, or to the party's order. */
 
+import type { ReopenResult } from '@core/closedPanes'
 import type { Later } from '../later'
 import { steadyNow } from '@core/steadyClock'
 import os from 'node:os'
@@ -57,6 +58,8 @@ export interface PanesIpcDeps {
   revealPath(file: string): void
   push(urgent?: boolean): void
   /** A spell went into a pane. For anyone listening (main/events `cast`). */
+  /** REOPEN (main/closedPanes). */
+  reopenPane?: (label: unknown, at: unknown) => Promise<ReopenResult>
   /** What is put away until tomorrow (main/later). */
   later?: Pick<Later, 'opened' | 'put' | 'back'>
   cast?(paneId: string, spellId: string): void
@@ -138,6 +141,7 @@ export function registerPanesIpc(ipc: IpcRouter, deps: PanesIpcDeps): void {
     }
     const pane = panes.get(id)
     if (!pane) return
+    if (data === '\u001a' && pane.running) pane.suspended = true
     const atMenu = menuOpen(pane.buffer)
     // Whether something you typed is now sitting unsent in its box.
     pane.draftAt = composerDraft(data, pane.draftAt, steadyNow(), atMenu)
@@ -162,6 +166,8 @@ export function registerPanesIpc(ipc: IpcRouter, deps: PanesIpcDeps): void {
     const pane = panes.get(id)
     // Looking at it clears the needs-you("done"); with nobody there, the status tick does when somebody is.
     if (pane && (deps.personHere?.() ?? true)) pane.seenAt = steadyNow()
+    // Opened: what it says of its cut-off turn is read, there (core/cutOff).
+    if (pane?.cutOff && (deps.personHere?.() ?? true)) pane.cutOff.seen = true
     // Selecting it re-attaches, refits and focuses its terminal, and the agent
     // answers with a repaint. Said here as well as by the focus report, because
     // an agent that never asked for focus reports still repaints.
@@ -220,12 +226,16 @@ export function registerPanesIpc(ipc: IpcRouter, deps: PanesIpcDeps): void {
     push()
   })
 
+  ipc.handle(CH.reopenPane, (_e, label: unknown, at: unknown) => deps.reopenPane?.(label, at) ?? { why: 'gone' })
   ipc.handle(CH.putLater, (_e, ids: unknown) => deps.later?.put(ids))
   ipc.handle(CH.bringBack, (_e, ids: unknown, opened: unknown) => deps.later?.back(ids, opened === true))
 
+  // Answers whether anything changed: a full stage holds no more, and the window says so.
   ipc.handle(CH.togglePin, (_e, id: string) => {
-    board.stage = stageTogglePin(board.stage, id)
+    const was = board.stage
+    board.stage = stageTogglePin(was, id)
     push()
+    return board.stage !== was
   })
 
   ipc.on(CH.reportScreen, (_e, id: string, text: string, upTo?: unknown) => {

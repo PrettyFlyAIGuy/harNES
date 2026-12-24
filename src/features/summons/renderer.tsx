@@ -124,6 +124,7 @@ export const summonsRenderer: RendererFeature = {
           key={activeSession.id}
           pane={activeSession}
           catalog={snap.models}
+          missing={snap.startMissing}
           remembered={partnerChoices(snap.settings)}
           onAdd={(agentId, choice, plan) => {
             // THE RITE STARTS WITH THE ASK, not with the answer. Spawning the

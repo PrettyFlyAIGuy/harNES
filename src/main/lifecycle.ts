@@ -7,6 +7,7 @@
  * tested without running it.
  */
 
+import type { CutOff } from '@core/cutOff'
 import { steadyNow } from '@core/steadyClock'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -64,6 +65,8 @@ export interface CreateOptions {
   label?: string | null
   /** Restore when you last spoke to it. */
   lastPromptAt?: number | null
+  /** Its agent was cut off in the middle of a turn (Pane.cutOff). One object from parked to started: what was seen stays seen. */
+  cutOff?: CutOff
   /** Its agent had died when harNES quit (Pane.diedAt). */
   diedAt?: number
   /** Restore when its agent last did anything. */
@@ -155,7 +158,7 @@ export interface LifecycleDeps {
    * called once per pane, after its processes were stopped or had ended. Its
    * outstanding work is DETACHED; its finished rows go with it.
    */
-  ejected?(pane: Pane, by?: 'owner' | 'itself'): void
+  ejected?(pane: Pane, by?: 'owner' | 'itself', stopped?: readonly number[] | null): void
 }
 
 export interface Lifecycle {
@@ -253,7 +256,7 @@ export function createLifecycle(deps: LifecycleDeps): Lifecycle {
    * Not for a quit (the board was saved; the exit handlers return first) or a
    * failed restore (parked, kept).
    */
-  function removePane(id: string, code: number, how: 'eject' | 'exit' = 'exit'): void {
+  function removePane(id: string, code: number, how: 'eject' | 'exit' = 'exit', stopped: readonly number[] | null = null): void {
     const pane = panes.get(id)
     if (!pane || removed.has(pane)) return
     removed.add(pane)
@@ -266,7 +269,7 @@ export function createLifecycle(deps: LifecycleDeps): Lifecycle {
     panes.delete(id)
     // As each did before: an eject reconciles the stage, an exit hands it on.
     board.stage = how === 'eject' ? reconcile(board.stage, [...panes.keys()]) : stageRemove(board.stage, id, [...panes.keys()][0] ?? null)
-    deps.ejected?.(pane, how === 'eject' ? 'owner' : 'itself')
+    deps.ejected?.(pane, how === 'eject' ? 'owner' : 'itself', stopped)
     sendExit(id, code)
     push()
   }
@@ -350,8 +353,11 @@ export function createLifecycle(deps: LifecycleDeps): Lifecycle {
   function markPrompt(id: string): void {
     const pane = panes.get(id)
     if (!pane || pane.demo) return
+    pane.promptBefore = pane.lastPromptAt
     pane.lastPromptAt = Date.now()
     if (pane.lostChat) pane.lostChat.say = null
+    // Spoken to: whatever comes of it, that turn is behind it (core/cutOff).
+    delete pane.cutOff
     // Sent: whatever was in the box went with it.
     pane.draftAt = null
     // The one input that does start work: the screen that moves next is believed.
@@ -490,6 +496,7 @@ export function createLifecycle(deps: LifecycleDeps): Lifecycle {
     }
     if (opts.lostChat) pane.lostChat = { ...opts.lostChat }
     if (opts.diedAt) pane.diedAt = opts.diedAt
+    if (opts.cutOff) pane.cutOff = opts.cutOff
     if (copyFailed) pane.copyFailed = true
     // ITS SAVED CONVERSATION FROM THE START, as the watcher block
     // below sets it: a pane closed while its launch is still awaited, before
@@ -632,7 +639,7 @@ export function createLifecycle(deps: LifecycleDeps): Lifecycle {
       // WHAT THIS LAUNCH WAS STARTED FROM, so CONFIG can say what the pane ran
       // with and, if it quits at once, why. See main/startReport.
       const key = startKey(adapter.id)
-      pane.launched = key ? { line: String(prefs.get().settings[key] ?? ''), at: Date.now() } : null
+      pane.launched = key ? { line: String(prefs.get().settings[key] ?? ''), at: Date.now(), resumed: restored || !!again } : null
       pane.diedAt = null
       pane.bootText = ''
       pane.lastOut = ''
@@ -906,6 +913,7 @@ export function createLifecycle(deps: LifecycleDeps): Lifecycle {
     if (!opts.resumeId) pane.unstartedFresh = true
     if (opts.lostChat) pane.lostChat = { ...opts.lostChat }
     if (opts.diedAt) pane.diedAt = opts.diedAt
+    if (opts.cutOff) pane.cutOff = opts.cutOff
     panes.set(id, pane)
     standby.hold(id, async () => {
       panes.delete(id)
@@ -933,10 +941,11 @@ export function createLifecycle(deps: LifecycleDeps): Lifecycle {
     standby.forget(id)
     untilOpened.delete(id)
     if (shellPid !== null) stopping.add(id)
-    const stopped = shellPid !== null && table ? killTree(shellPid, table) : []
+    // Null: what runs under it could not be read, so what the eject stops is not known.
+    const stopped = shellPid === null ? [] : table ? killTree(shellPid, table) : null
     killPty(id)
-    log.info('session-eject', { pane: id, ports: pane.ports.map((p) => p.port), stopped: stopped.length })
-    removePane(id, 0, 'eject')
+    log.info('session-eject', { pane: id, ports: pane.ports.map((p) => p.port), stopped: stopped?.length ?? null })
+    removePane(id, 0, 'eject', stopped)
   }
 
   return { standby, createSession, keepUnstarted, createTerminal, tryStart, wakeVisible, markPrompt, noteInput, eject }

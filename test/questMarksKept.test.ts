@@ -17,8 +17,8 @@ const again = (q: QuestStore, o: Partial<QuestRecord> = {}) => q.settle('s1', [r
 it.each([
   ['cleared under its pane, the pane then closed', (q: QuestStore): void => { q.clear(key, 'uuid:1'); q.detachPane('p1', 'P1 W') }],
   ['opened under its pane, the pane then closed', (q: QuestStore): void => { q.markSeen(key, 'uuid:1'); q.detachPane('p1', 'P1 W') }],
-  ['cleared under PANE CLOSED, all of them', (q: QuestStore): void => { q.detachPane('p1', 'P1 W'); q.clearDetached() }],
-  ['dismissed under PANE CLOSED, by its row', (q: QuestStore): void => { q.detachPane('p1', 'P1 W'); q.clearPicked(null, new Set(), [{ id: '00000000000000a1', attempt: 'uuid:1', session: 's1', profile: null }]) }],
+  ['cleared under CLOSED PANES, all of them', (q: QuestStore): void => { q.detachPane('p1', 'P1 W'); q.clearDetached() }],
+  ['dismissed under CLOSED PANES, by its row', (q: QuestStore): void => { q.detachPane('p1', 'P1 W'); q.clearPicked(null, new Set(), [{ id: '00000000000000a1', attempt: 'uuid:1', session: 's1', profile: null }]) }],
 ])('%s: read again, twice, and after a restart, it asks for nobody', (_n, act) => {
   const q = new QuestStore()
   again(q)

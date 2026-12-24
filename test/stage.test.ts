@@ -47,8 +47,12 @@ describe('setActive', () => {
     expect(setActive({ active: 'a', pinned: [] }, 'b')).toEqual({ active: 'b', pinned: [] })
   })
 
-  it('promotes a pinned session out of the pinned list when it takes the stage', () => {
-    expect(setActive({ active: 'a', pinned: ['b', 'c'] }, 'b')).toEqual({ active: 'b', pinned: ['c'] })
+  it('one already in sight only gets the keyboard: nothing leaves, and what is held stays held', () => {
+    expect(setActive({ active: 'a', pinned: ['b', 'c'] }, 'b')).toEqual({ active: 'b', pinned: ['b', 'c'], beside: ['a'] })
+  })
+  it('the pane you are in, clicked again, stays held', () => {
+    const s = { active: 'a', pinned: ['a'] }
+    expect(setActive(s, 'a')).toBe(s)
   })
 
   it('ignores an empty id', () => {
@@ -122,9 +126,10 @@ describe('reconcile - no ghost panes', () => {
     expect(reconcile({ active: 'a', pinned: ['b'] }, [])).toEqual({ active: null, pinned: [] })
   })
 
-  it('never leaves the active session duplicated in pinned', () => {
+  it('another pane closed: the active one stays held, and is drawn once', () => {
     const s = reconcile({ active: 'a', pinned: ['a', 'b'] }, ['a', 'b'])
-    expect(s.pinned).not.toContain(s.active)
+    expect(s.pinned).toEqual(['a', 'b'])
+    expect(visiblePanes(s)).toEqual(['a', 'b'])
   })
 })
 

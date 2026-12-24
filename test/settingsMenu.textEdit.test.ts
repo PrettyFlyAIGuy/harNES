@@ -3,10 +3,12 @@
  * Typing CLAUDE START, the mouse drifting onto another row used
  * to move the cursor, pull the focus off the field and throw the text away.
  */
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { menuKey, type MenuAction } from '@core/menuKeys'
 import { DEFAULT_SETTINGS, settingSpecs, settingValue } from '@core/settings'
 import { FEATURE_SETTINGS } from '../src/features/data'
-import { badCommand, keyWhileEditing, pressWhileEditing, textOnClose } from '../src/renderer/components/SettingsMenu'
+import { badCommand, keyWhileEditing, pressWhileEditing, textOnClose, wholeFlags } from '../src/renderer/components/SettingsMenu'
 
 /** A stand-in DOM element: what it is inside, and its classes. */
 const el = (inside: string[], classes: string[] = []) => ({
@@ -55,6 +57,12 @@ describe('CONFIG text field: held until Enter or Esc', () => {
     expect(badCommand('codexStart', 'codex | tee log')).toMatch(/not through a shell/)
     for (const ok of ['claude --add-dir "/a b"', 'claude', '']) expect(badCommand('claudeStart', ok), ok).toBeNull()
     expect(textOnClose({ key: 'claudeStart', text: 'claude "' }, () => 'claude')).toBeNull()
+  })
+  it('the help never breaks a flag at its dashes, and what is copied from it is the plain text', () => {
+    const text = 'yours: codex --search. A read-only -c'
+    const html = renderToStaticMarkup(createElement('p', null, wholeFlags(text)))
+    expect(html.match(/nowrap">[^<]+/g)).toEqual(['nowrap">--search', 'nowrap">-c'])
+    expect(html.replace(/<[^>]+>/g, '')).toBe(text)
   })
   it('closing CONFIG with a field open saves the typed text', () => {
     const saved = (k: string) => settingValue(DEFAULT_SETTINGS, k, FEATURE_SETTINGS)

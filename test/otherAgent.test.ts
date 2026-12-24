@@ -12,7 +12,7 @@ describe('the chord', () => {
     for (const k of ['n', 'N', '\u02dc', 'Dead']) expect(isOtherAgentKey(key({ key: k })), k).toBe(true)
     for (const over of [{ altKey: false }, { shiftKey: true }, { metaKey: false }, { key: 'Dead', code: 'KeyE' }, { key: 'm' }]) expect(isOtherAgentKey(key(over))).toBe(false)
   })
-  it('is in no native menu', () => expect(JSON.stringify(menuTemplate(true))).not.toMatch(/accelerator/i))
+  it('is in no native menu', () => expect(JSON.stringify(menuTemplate(true, () => {}))).not.toMatch(/accelerator/i))
 })
 
 describe('the other agent', () => {

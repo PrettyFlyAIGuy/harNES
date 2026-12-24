@@ -64,6 +64,8 @@ export function handsPart(x: Ctx): () => void {
   }
 
   const key = (e: KeyboardEvent): void => {
+    // The last button was pressed: the keys are the pane's.
+    if ('leaving' in root.dataset) return
     const own = (e.target as Element | null)?.closest?.('[data-own-terminal]')
     if (own && e.isTrusted) return
     if (e.metaKey || e.ctrlKey || e.altKey || /^(Tab|Shift|CapsLock|Dead|F\d+)$/.test(e.key)) return

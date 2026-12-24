@@ -200,7 +200,7 @@ The chip under the character names the model the pane is on, when harNES knows i
 
 Hover over a character, or the name on its card, to open its character sheet: the model, effort, class, weapon, folder and branch.
 
-The status line ends with the pane's marks and what is still running under it: ⧉ when another pane works in the same folder, a >_ count of background commands, then the merc chevron and how many mercs are at work, hidden when none are, and `!` with how many helpers need you. Point at it to see how many are done as well. On the card you are viewing, while its merc rows are showing underneath, the count steps aside: the rows list every merc at work. NO PROMPTS or NO SANDBOX joins the marks when the pane has more access than its agent's default. The class has no word on the card; the character shows it and the card's tooltip names it. A card grows a bottom row only when it has something to put there: the branch and @login, and under that a summoned pane's role and partner. A plain card is 110px tall, marks and all.
+The status line ends with the pane's marks and what is still running under it: ⧉ when another pane works in the same folder, a >_ count of background commands, then the merc chevron and how many mercs are at work, hidden when none are, and `!` with how many helpers need you. Point at it to see how many are done as well. Select a pane and its mercs line up under its card, one row each, in place of the merc count. NO PROMPTS or NO SANDBOX joins the marks when the pane has more access than its agent's default. The class has no word on the card; the character shows it and the card's tooltip names it. A card grows a bottom row only when it has something to put there: the branch and @login, and under that a summoned pane's role and partner. A plain card is 110px tall, marks and all.
 
 Before its first reply a new pane's CTX reads NEW, since the agent has not reported its context yet, and its chip shows the model it was launched on until the session reports one. On a card, CTX stays gray from 50 to 100%. In DARK it turns yellow from 20 to 49% and red from 0 to 19%. A reply that finishes while you are away, or while another app is in front, stays DONE until you use its pane: click, type or scroll in it, or switch to it.
 
@@ -221,7 +221,9 @@ Choose RANDOM or BY MODEL in CONFIG ▸ APPEARANCE ▸ PARTY ROSTER. RANDOM, the
 
 ### The Quest Log and Mercs
 
-Select an agent card to follow that pane in the quest log. The label under QUEST LOG names it, as in `P8 MOONSTONE`. With no agent selected, the log reads ALL PANES.
+Select an agent card to follow that pane in the quest log. The label under QUEST LOG names it, as in `P8 CINDER`. With no agent selected, the log reads ALL PANES.
+
+Right after a start, harNES reads your chats to catch up. Until it's done, the log may say READING YOUR CHATS with a number TO GO, or `Still reading this chat.` for a pane it hasn't reached yet. You can work meanwhile, and a quest from before the start that needs you shows up once its chat is read.
 
 The log has two sections. The numbers beside the title count them for the pane it names: the square is AT WORK, the `!` is NEEDS YOU.
 
@@ -234,7 +236,9 @@ The log has two sections. The numbers beside the title count them for the pane i
 
 **Clocks.** AT LEAST beside a clock means harNES is sure of that much time and no more. A dim WORKING with a clock standing still is a quest harNES can’t confirm right now. The row says when it was last seen, and harNES keeps checking.
 
-**When the pane is gone.** PANE CLOSED holds quests whose pane has closed, and anything that pane left running. UNKNOWN PANE holds quests harNES can’t match to a pane; MAYBE marks its best guess. Two Codex panes in one folder can send a helper here: when nothing proves whose it is, harNES says so and pins it on nobody. Each box has counts of its own.
+**When the pane is gone.** EJECT means you're done with a pane. Every quest that had ended, or that the eject stops, is filed with it and asks nothing more of you. A quest that keeps running without the pane, such as a Codex job or one of Claude's background jobs, or that still waits for your answer, leaves a dimmed card with the pane's name and the time it was CLOSED. While the quest only runs, the card stands at the foot of the party and says STILL RUNNING. When it ends or has a question, the card moves up to NEEDS YOU. Click the card, and the quest log puts that pane's quests first, in a gold frame. DISMISS on the card files every quest that has ended. For a Claude Code pane, REOPEN in the log brings it back with its chat, if harNES is sure which chat it was. A pane that went without an EJECT, in a crash for example, says GONE FROM THE BOARD.
+
+UNKNOWN PANE holds quests harNES can’t match to a pane; MAYBE marks its best guess. Two Codex panes in one folder can send a helper here: when nothing proves whose it is, harNES says so and pins it on nobody. Each box has counts of its own.
 
 **Why the counts can differ.** The log counts every row, background commands included. The MERCS tile on the HUD counts mercs at work across the board. On a card, background commands have their own `>_` count.
 
@@ -277,9 +281,9 @@ DISMISS takes one entry off the list, and **CLEAR** takes everything under NEEDS
 | ⌘F | Find a pane in the FIND box. |
 | ⇧⌘F | CHATS: search what you and your agents said. |
 | ⌘G | NEXT: open the pane at the top of NEEDS YOU, the one that has waited longest. Press again for the next. |
-| ⌘M | WORLD MAP: a cartridge for every project, with the live ones lit. Enter goes to a running pane or starts a new one. |
+| ⌘M | WORLD MAP: a cartridge for every project, with the open ones lit. Enter goes to an open pane or starts a new one. |
 | ⌘P | Favorite: keep this pane at the top. Press again to let it go. |
-| ⌘\ | Split: hold this pane open in the terminal, or release it. |
+| ⌘\ | SPLIT: hold this pane open, so the next card you click opens beside it, and press again to let it go. Up to four panes can share the terminal. |
 | ⌘W | Eject a pane. Follow the prompts on its ledger. With a screen open, such as CONFIG or SPELLS, close that screen. |
 | ⌘+ / ⌘− / ⌘0 | Terminal type larger, smaller, back to 13. |
 | ⌘, | CONFIG. |
@@ -290,23 +294,25 @@ DISMISS takes one entry off the list, and **CLEAR** takes everything under NEEDS
 
 A held letter repeats in a pane, as in any terminal. Accents still type with their usual keys, such as ⌥E then E. To get the macOS accent menu back, run `defaults write -app harNES ApplePressAndHoldEnabled -bool true` and restart harNES.
 
-Press ⌘W twice on the same pane within three seconds to eject it; the first press shows EJECT? PRESS AGAIN. Ejecting closes the pane and stops what it started. Claude's background jobs keep running, and so they do when you quit harNES. With CONFIRM BUSY EJECT on, a pane that is still working shows STILL WORKING - PRESS AGAIN and needs one more press within five seconds.
+Press ⌘W twice on the same pane within three seconds to eject it; the first press shows EJECT? PRESS AGAIN. Ejecting closes the pane and stops what runs in it. Claude's background jobs keep running, and so they do when you quit harNES. With CONFIRM BUSY EJECT on, a pane that is still working shows STILL WORKING - PRESS AGAIN and needs one more press within five seconds.
 
 If an agent stops without being asked to, its pane stays, reads STOPPED and shows the agent's last lines. OPEN IT AGAIN, or Enter, reopens the same chat, or starts a new one if harNES can't tell which chat was its own. Only a new pane whose agent quits as it starts goes, and the party says why. If an agent can't be started, as when the project folder is missing, the pane reads NOT STARTED and offers TRY AGAIN.
 
-⌘Q asks before quitting while a helper, a Codex job, a background command, or a summon's quest or review is still running. Cancel is the default. Closing the window only hides it: panes keep running and keep their history. Click harNES in the Dock to bring it back.
+If harNES quits while Claude is in the middle of a turn, that pane's card says CUT OFF and when. Open the pane and type “continue” to pick up where it left off.
+
+⌘Q asks before quitting while an agent, a helper, a Codex job, a background command, or a summon's quest or review is still running. Cancel is the default. Closing the window only hides it: panes keep running and keep their history. Click harNES in the Dock to bring it back.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../readme/img/plate-cartridge-dark.png"><img src="../readme/img/plate-cartridge-light.png" width="880" alt="Booklet page 10."></picture>
 
 ### Loading a Cartridge
 
-The shelf lists every folder you have loaded in harNES or that Claude Code has worked in, and LOAD FOLDER adds any other. Press ↓ to go from the search box to the shelf. Sort it by RECENT, A–Z or MOST USED, and press SPACE to mark cartridges to favorite or hide. A cartridge keeps the AGENT and MODEL you pick once you load it, and ESC throws the choice away; one you never set follows DEFAULT AGENT and DEFAULT MODEL in CONFIG. HIDE FROM SHELF puts one away, and HIDDEN and RESTORE bring it back. In a Git project, a SEPARATE COPY gets its own folder and branch from the commit that is checked out, so commit first if your changes should come along. If the ledger says SEPARATE COPY FAILED, the pane is playing in the shared folder.
+The shelf lists every folder you have loaded in harNES or that Claude Code has worked in, and LOAD FOLDER adds any other. The line beside CARTRIDGES shows the path of the cartridge you point at or are on. A cartridge from another drive wears the drive's name, and two with the same name wear the names of their folders. While the search box is empty, the arrow keys move along the shelf. Once you have typed something, ↓ takes you there. Sort it by RECENT, A–Z or MOST USED, and press SPACE to mark cartridges to favorite or hide. A cartridge keeps the AGENT and MODEL you pick once you load it, and ESC throws the choice away; one you never set follows DEFAULT AGENT and DEFAULT MODEL in CONFIG. HIDE FROM SHELF puts one away, and HIDDEN and RESTORE bring it back. In a Git project, a SEPARATE COPY gets its own folder and branch from the commit that is checked out, so commit first if your changes should come along. If the ledger says SEPARATE COPY FAILED, the pane is playing in the shared folder.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../readme/img/plate-organize-dark.png"><img src="../readme/img/plate-organize-light.png" width="880" alt="Booklet page 11."></picture>
 
 ### Organizing Your Party
 
-**Who needs you, first.** A pane that asks for HELP, has FAILED or is DONE with a reply you have not read rises to NEEDS YOU at the top of the party, and so does one whose quests ended without its agent hearing back. A WORKING pane stays out of NEEDS YOU, unless something waits that its agent will never hear about or can’t answer. The one waiting longest leads. If a quest needs you after its pane has closed, or harNES cannot tell which pane it came from, a CLOSED PANES card stands in for it: click it to see those quests in the quest log. Press NEXT, YOUR TURN at the top or ⌘G to open it, and again for the next. When harNES brings a pane to the front, nothing you type answers a question in it for the first second, so you can't answer one you haven't seen. Click into the pane to answer sooner.
+**Who needs you, first.** A pane that asks for HELP, has FAILED or is DONE with a reply you have not read rises to NEEDS YOU at the top of the party, and so does one whose quests ended without its agent hearing back. A WORKING pane stays out of NEEDS YOU, unless something waits that its agent will never hear about or can’t answer. The one waiting longest leads. If a quest needs you after its pane has closed, a card with that pane's name stands in for it. If harNES can't tell which pane it came from, the card says UNKNOWN PANE. Click either one to see its quests in the quest log. Press NEXT, YOUR TURN at the top or ⌘G to open it, and again for the next. When harNES brings a pane to the front, nothing you type answers a question in it for the first second, so you can't answer one you haven't seen. Click into the pane to answer sooner.
 
 **Not now.** Point at a card in NEEDS YOU and press LATER to put it away until tomorrow; it asks nothing. ALL LATER, beside NEXT, puts away every card there. LATER ▸, right above the dock, counts them: press it to open the cards in place, and ALL BACK to bring them all back. Meanwhile the pane stays out of NEEDS YOU, YOUR TURN and NEXT, and makes no sound or banner. It comes back when you open it or type in it, when a new question or failure needs you there, or the next day, first in NEEDS YOU.
 
@@ -328,7 +334,7 @@ Every order but MANUAL holds the cards in place as statuses, names or models cha
 
 **Narrow the list.** Tick CODEX under AGENT and HELP under SHOW ONLY to see Codex panes waiting for you. Tick FAILED as well to include Codex failures. Expand MODELS to limit both to particular models. Any tick in a category can match, and each category you use must match. ACTIVE includes HELP, FAILED, DONE and WORKING. The menu counts the whole party. FIND shows how many cards match.
 
-**Review old panes.** Tick NOT USED IN and set the days, initially 7. A gold number beside VIEW counts panes older than this, measured from your last prompt. A summoned pair uses its most recent prompt to either pane. A typed age such as `>7d`, `>12h` or `>30m` overrides that setting for one search. Age filters show the oldest first and skip panes whose age is unknown.
+**Review old panes.** Tick PANES NOT USED IN and set the days, initially 7. A gold number beside VIEW counts panes older than this, measured from your last prompt. A summoned pair uses its most recent prompt to either pane. A typed age such as `>7d`, `>12h` or `>30m` overrides that setting for one search. Age filters show the oldest first and skip panes whose age is unknown.
 
 **Bring every card back.** Click × in FIND to clear the search and all filters. CLEAR FILTERS in the menu does the same when filters are ticked. Both keep the chosen order. To move cards or see your groups again, return to MANUAL with the box and filters clear.
 
@@ -358,6 +364,8 @@ Summons are alpha, on by default and switched in CONFIG ▸ SESSIONS under SUMMO
 
 QA opens in the same folder. Codex runs in its read-only sandbox. Claude Code has its editing tools off but can still run commands.
 
+If the partner's agent isn't on this Mac, the SUMMON button says NOT INSTALLED.
+
 The SUMMON window (SUMMON CODEX from a Claude Code pane, SUMMON CLAUDE CODE from a Codex pane) asks how QA should work. WATCH reviews each finished reply until you stop it; REVIEW ONCE checks one reply. harNES picks REVIEW ONCE for you when the pane is idle with a finished reply, and WATCH otherwise. Both work from a CURRENT TASK harNES drafts from the pane's recent work (AUTO), which you may edit, plus an optional REVIEW FOCUS. The button says SUMMON AND WATCH. For REVIEW ONCE it says REVIEW LAST REPLY if DEV has a finished reply, otherwise REVIEW NEXT REPLY. Reviews use your agent allowance. CUSTOM QUEST links the pair with LINK PARTNER and waits for a quest. Leaving the window after you have typed something asks DISCARD CHANGES? first. On the card, AUTO offers WATCH and REVIEW ONCE, and CUSTOM QUEST takes a TASK and a CHECK.
 
 A quest is one task: write a TASK (and, if you like, a CHECK, a shell command whose exit code harNES reads) and press START. DEV is briefed first and QA only once DEV has its brief. If DEV can't take it yet (a menu is open, you have unsent text in its box, it has no prompt box yet), the card says which agent it is WAITING FOR, with the reason, and waits until you press STOP. A quest stops after 2 review rounds or 6 messages at most. A stopped quest lights the step it reached, plus STOPPED, and WHY says what stopped it. CTX GROWTH is how far both panes' context grew, not what was spent.
@@ -381,20 +389,24 @@ Open CONFIG from the dock or with `⌘,`, and flip through its six tabs with `[`
 | BACKGROUND | Set MAC NOTIFICATIONS, STAY AWAKE, KEEP CACHE WARM, KEEP WARM AFTER, AI PANE LABELS and SAVE QUEST TEXT. |
 | SOUND | Set sound cues, VOLUME and quiet hours. |
 
-CLAUDE COMMAND and CODEX COMMAND are the command lines harNES starts each agent with, `claude` and `codex` until you change them. Type your own flags after the name, as in `claude --verbose`; press Enter to keep the line or Esc to put it back. harNES still adds the session, the model and a summon's settings, and where one of your flags names the same thing, harNES's wins and the row says which flag it left out. The line is never run through a shell, so pipes and `$VARS` are refused, and so is a quote you have not closed. While you type, harNES asks the agent itself whether it will start on your flags, without starting it, and if the agent refuses, its own error shows in red under the row with a guess at what you meant (`-yolo` for `--yolo`). Under that, the row tells you whether the line is working, from what new panes started on it wrote in their own session records: amber when approval prompts or the sandbox are off, and each such card wears a small NO PROMPTS or NO SANDBOX mark to match. A pane is named there only if it ran differently from the rest. If the agent in a new pane quits the moment it starts, the pane goes and the party says what it printed. If harNES cannot find one, the party reads CLAUDE WAS NOT FOUND or CODEX WAS NOT FOUND: install it, or put its full path in CLAUDE COMMAND or CODEX COMMAND. With only one of the two installed, harNES starts that one until you set DEFAULT AGENT. QUESTS NOT SAVED in the same place means the quest database cannot be used, with the reason under it; the board keeps working. Panes started after the change use it; panes already running keep the command they started with. While the field is open it keeps the keys: pointing at another row or clicking elsewhere does not close it, and closing CONFIG saves what you typed.
+CLAUDE COMMAND and CODEX COMMAND are the command lines harNES starts each agent with, `claude` and `codex` until you change them. harNES uses them when it starts a pane: + LOAD, ⌘N, SUMMON or a restored party. In a plain terminal you type your own flags. To change a line, add flags after the name, as in `claude --verbose`; press Enter to keep the line or Esc to put it back. harNES still adds the session, the model and a summon's settings, and where one of your flags names the same thing, harNES's wins and the row says which flag it left out. The line is never run through a shell, so pipes and `$VARS` are refused, and so is a quote you have not closed. While you type, harNES asks the agent itself whether it will start on your flags, without starting it, and if the agent refuses, its own error shows in red under the row with a guess at what you meant (`-yolo` for `--yolo`). Under that, the row tells you whether the line is working, from what new panes started on it wrote in their own session records: amber when permission prompts or the sandbox are off, and each such card wears a small NO PROMPTS or NO SANDBOX mark to match. After you restart harNES, the row says `Worked last time` until a new pane confirms it. A pane is named there only if it ran differently from the rest. If the agent in a new pane quits the moment it starts, the pane goes and the party says what it printed. If harNES cannot find one, the party reads CLAUDE WAS NOT FOUND or CODEX WAS NOT FOUND: install it, or put its full path in CLAUDE COMMAND or CODEX COMMAND. With only one of the two installed, harNES starts that one until you set DEFAULT AGENT. QUESTS NOT SAVED in the same place means the quest database cannot be used, with the reason under it; the board keeps working. Panes started after the change use it; panes already running keep the command they started with. While the field is open it keeps the keys: pointing at another row or clicking elsewhere does not close it, and closing CONFIG saves what you typed.
 
-SHOW MERCS picks which party cards march their mercs underneath: EVERY PANE, SELECTED PANE or COUNTS ONLY, where a new board starts. MERC ROW LIMIT sets how many rows. Both need FULL cards and are dim in COMPACT.
+If you started `claude` by hand in a terminal, harNES reopens that chat after a restart with the line from CONFIG. A flag you typed to turn permission prompts off is gone, while a CONFIG line that turns them off applies.
+
+SHOW MERCS picks which party cards march their mercs underneath: EVERY PANE, SELECTED PANE (where a new board starts) or COUNTS ONLY. MERC ROW LIMIT sets how many rows. Both need FULL cards and are dim in COMPACT.
 
 | Setting | What it does | Default |
 |---|---|---|
-| Keep cache warm | WHILE JOBS RUN: while a Claude Code pane waits on its own subagents, Codex jobs or background commands, types a one-line message into it about every 50 minutes, so its one-hour prompt cache does not go cold. Claude answers it, which uses your tokens. | OFF |
+| Keep cache warm | WHILE JOBS RUN: while a Claude Code pane waits on its own subagents, Codex jobs or background commands, types a one-line message into it about every 50 minutes, so its one-hour prompt cache does not go cold. Claude answers it, which uses your tokens. | Asked at first start |
 | Keep warm after | Keeps a Claude Code pane's prompt cache warm for the minutes you set after your last prompt in it, with the same messages, even when Keep cache warm is off. | OFF |
 | Restore party | What comes back at the next start (see Saving Your Party). | On demand |
 | Mac notifications | A banner when a pane you are not looking at reads HELP or FAILED. ALSO WHEN DONE adds panes that finish while you are not looking at harNES. Click a banner to open its pane. The first time, your Mac asks: press Allow. TEST sends one. No banners? OPEN MAC SETTINGS and switch on Allow notifications; Do Not Disturb and other Focus modes hide them too. | HELP AND FAILED |
-| AI pane labels | A few words on each card about the pane's work, written by a small model through your own Claude Code (about 1,000 tokens an update). SHARED shows them only on panes that share a project. OFF removes them at once. | OFF |
+| AI pane labels | A few words on each card about the pane's work, written by a small model through your own Claude Code (about 1,000 tokens an update). SHARED shows them only on panes that share a project. OFF removes them at once. | Asked at first start |
 | Save quest text | Keeps new quests' prompts, commands and results in the quest database on your Mac, `~/.harnes/questdb/quests.db`. OFF stops that; what is already saved stays, and your saved board still keeps titles and commands. | On |
 | Stay awake | Keeps the Mac from idle sleep while an agent works or a summon relay runs. | While working |
 | Confirm busy eject | Asks for one more press before ejecting a pane that is still working. | On |
+
+The first start asks about Keep cache warm and AI pane labels, and they stay off if you skip the intro.
 
 SOUND starts on at 25% volume. The cues are short video-game sounds: HELP and FAILED are on, and DONE, REVIEW VERDICT, LOW CTX (a heartbeat) and SPELL CAST wait for you to switch them on. They play while harNES has focus, most of them only for panes you cannot see. SPELL CAST and REVIEW VERDICT also play for the one you are viewing. Press P or click PLAY to hear one. QUIET MODE mutes cues and banner sounds right away or on a schedule; the banners still appear.
 
@@ -416,7 +428,7 @@ harNES saves the board as you play. Set RESTORE PARTY in CONFIG under SESSIONS t
 
 **What comes back.** Agent cards return in their previous order, with their labels, stars and groups. A Claude Code pane reopens its conversation. If Claude Code no longer has it, the pane keeps its place, name, star and group and starts a new chat. A line under its title bar says so until you send something: `New chat. Claude Code no longer has the old one.`
 
-**Please note.** A running quest or watch comes back STOPPED; a watch keeps its last review and open findings on the card. Press START or WATCH to go again. A Codex pane starts a fresh session in the same folder. A plain terminal comes back only if you started Claude Code in it and its record is still on disk.
+**Please note.** A running quest or watch comes back STOPPED; a watch keeps its last review and open findings on the card. Press START or WATCH to go again. A Codex pane starts a new chat in the same folder; type `/resume` in it to go on with the last one. A plain terminal comes back only if Claude Code or Codex was open in it. Claude Code reopens its chat there. If harNES can't find the chat, the pane says so and starts a new one, where `/resume` lets you pick the old one.
 
 ### Searching Your Chats
 
@@ -426,7 +438,7 @@ THIS PROJECT looks in the selected pane's folder, and ALL PROJECTS in every Clau
 
 The newest logs are searched first, and SEARCH OLDER MESSAGES goes further back. Pick a match with the arrow keys to read it between the message before and the one after. COPY EXCERPT copies it. A result never reopens a chat or types into a terminal.
 
-Nothing leaves your Mac, and no index or search history is saved to disk. A named Claude Code login searches only its own chats.
+Nothing leaves your Mac, and no index or search history is saved to disk. A named Claude Code login searches only its own chats. With no pane open, CHATS searches your standard login. To search another, open a pane with that login first.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../readme/img/plate-hints-dark.png"><img src="../readme/img/plate-hints-light.png" width="880" alt="Booklet page 16."></picture>
 
@@ -457,7 +469,7 @@ A party is only as good as what its leader notices.
 - **The bell.** The bard has you RING THE BELL, which sends a test banner. Your Mac asks first: press Allow. NOT NOW leaves the bell alone, and MAC NOTIFICATIONS in CONFIG has it whenever you want it.
 - **The lanterns.** The mage offers KEEP CACHE WARM and AI PANE LABELS. Both burn some of your allowance. LIGHT IT turns one on, LEAVE IT DARK keeps it off, and CONFIG can change either later.
 - **PROJECT SELECT.** Pick a project and press LOAD CARTRIDGE, choose any other folder, or open a plain terminal with no agent.
-- **Your move.** BEGIN YOUR QUEST, and the board is yours.
+- **Your move.** BEGIN YOUR QUEST, and the board is yours. You can type your first words at once: they wait where you can see them, then stand in the prompt until ENTER sends them. If your agent has a question first, answer that.
 
 BACK returns to the stop before. Esc skips the rest. Help ▸ Play the Intro shows the tour again and starts nothing.
 

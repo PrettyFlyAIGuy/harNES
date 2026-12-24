@@ -395,7 +395,7 @@ describe('EJECT', () => {
     const quests = new QuestStore()
     quests.settle('S1', [newRecord('helper', 'k1', { sessionId: 'S1', paneId: 'gone', state: 'lost-contact', ownerLabel: 'P4 SITE' })], true)
     expect(quests.detachMissing(new Set(['here']))).toBe(1)
-    expect(recordMerc(quests.all()[0]!).owner).toEqual({ state: 'detached', label: 'P4 SITE' })
+    expect(recordMerc(quests.all()[0]!).owner).toMatchObject({ state: 'detached', label: 'P4 SITE', at: expect.any(Number) })
   })
 })
 

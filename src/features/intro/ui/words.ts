@@ -19,6 +19,7 @@ const REREAD_MS = 400
 export function wordsPart(x: Ctx): void {
   const said = x.$('said')
   let timer = 0
+  let gone = false
   x.lastKey = -Infinity
 
   function words(): string {
@@ -95,6 +96,8 @@ export function wordsPart(x: Ctx): void {
     clearInterval(timer)
     x.$('say').inert = true
     x.sfx.start()
+    // The board is about to be in front of them: what they type from this press on is their agent's.
+    gone = !x.host.replay && x.host.letGo()
     x.play('take', [{
       d: 0.6,
       f: (k) => x.set(1, k),
@@ -110,7 +113,8 @@ export function wordsPart(x: Ctx): void {
   }
   x.leave = (now = false) => {
     if (x.at === 'over') return
-    const left = now ? 0 : hushLeft(x.lastKey, performance.now())
+    // That pane has a keeper, and no early ENTER gets past it to a question (renderer/keeper).
+    const left = now || gone ? 0 : hushLeft(x.lastKey, performance.now())
     if (left <= 0) {
       x.at = 'over'
       x.host.ended()

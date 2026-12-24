@@ -1,0 +1,14 @@
+{
+  "id": "vw-01",
+  "name": "VW-01",
+  "about": "A mall at night, in the colors the posters were printed in.",
+  "sprites": "nes",
+  "palette": {
+    "bg": "#1a1033", "paper": "#1a1033",
+    "text": "#f8e8ff", "textDim": "#b08cd8", "border": "#4a2f7a",
+    "accent": "#ff77e9", "panelFill": "#3a1f6a",
+    "workingFill": "#00e5c0", "workingText": "#5cffe4", "idle": "#ffcc66",
+    "dangerFill": "#ff3d7f", "dangerText": "#ff8fb3",
+    "selected": "#ffcc66", "merc": "#77d9ff"
+  }
+}

@@ -5,6 +5,7 @@
  * that crosses the boundary is named here, so neither side can invent one.
  */
 
+import type { Closes, ReopenResult } from '@core/closedPanes'
 import type { CastResult } from '@core/cast'
 import type { Hud, Mercenary, Session, Terminal, World } from '@shared/types'
 import type { System, TerminalFontSetting } from '@core/theme'
@@ -204,8 +205,12 @@ export interface AppSnapshot {
    * questCamps are asked with. Absent or empty: nothing to show.
    */
   orphans?: Array<{ id: string; title: string; mercs: Mercenary[] }>
-  /** What main says of each uncollected ending, by core/questView askKey: null while it waits on its agent, since when it asks, or filed. */
-  questAsks?: Record<string, number | null | 'filed'>
+  /** What main says of each uncollected ending, by core/questView askKey: null while it waits on its agent, since when it asks, `reading` while its chat is not read yet, or filed. */
+  questAsks?: Record<string, number | null | 'reading' | 'filed'>
+  /** Those of them that ask because harNES cannot read the chat that would say more. */
+  questsUnreadable?: string[]
+  /** The panes the owner ejected lately (core/closedPanes). */
+  closedPanes?: Closes
   /** Put away until tomorrow, and come back but not looked at (core/later): pane ids, and core/questView NOBODYS. */
   later?: { away: string[]; back: Record<string, 'day' | 'asked'> }
 }
@@ -289,9 +294,12 @@ export interface HarnesApi {
   setLabel(sessionId: string, label: string): Promise<void>
   /** LATER: put these away until tomorrow. See core/later. */
   putLater(ids: string[]): Promise<void>
+  /** REOPEN an ejected pane with its chat: the pane's id, or why not. */
+  reopenPane(label: string, at: number): Promise<ReopenResult>
   /** Bring these back. `opened`: because one of them was opened. */
   bringBack(ids: string[], opened: boolean): Promise<void>
-  togglePin(sessionId: string): Promise<void>
+  /** SPLIT. False: the stage is full, and nothing changed. */
+  togglePin(sessionId: string): Promise<boolean>
   markSeen(sessionId: string): void
   /** Report a pane's RENDERED screen so main can run the status scan on it. */
   reportScreen(sessionId: string, text: string, upTo?: number): void
@@ -416,6 +424,8 @@ export interface HarnesApi {
   checkStart(agentId: string, line: string): Promise<StartCheck>
   /** Put away the note about a launch that quit as it started. */
   dismissStartFailure(agentId: string): Promise<void>
+  /** The line about many agents cut off together: read. Their cards go on saying it. */
+  dismissCutOff(): Promise<void>
   /** TRY AGAIN: start panes that were not started (Session.notStarted). */
   tryStart(paneIds: string[]): Promise<void>
 
@@ -450,6 +460,7 @@ export const CH = {
   toggleRailPin: 'harnes:toggleRailPin',
   setLabel: 'harnes:setLabel',
   putLater: 'harnes:putLater',
+  reopenPane: 'harnes:reopenPane',
   bringBack: 'harnes:bringBack',
   togglePin: 'harnes:togglePin',
   markSeen: 'harnes:markSeen',
@@ -483,6 +494,7 @@ export const CH = {
   refreshModels: 'harnes:refreshModels',
   checkStart: 'harnes:checkStart',
   dismissStartFailure: 'harnes:dismissStartFailure',
+  dismissCutOff: 'harnes:dismissCutOff',
   tryStart: 'harnes:tryStart',
   output: 'harnes:output',
   exit: 'harnes:exit',

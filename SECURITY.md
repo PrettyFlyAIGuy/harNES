@@ -45,16 +45,18 @@ inside the app. These are the things it does without asking you each time:
 - **Adds a small plugin to each Claude Code pane** while SUMMONS (ALPHA) is on.
   It runs a short script when a session starts and on each prompt, and prints
   nothing until the pane is linked to a partner.
-- **Writes labels, if you turn on AI PANE LABELS.** Off by default. It sends a
-  pane's latest requests to a small Claude model through your own Claude Code,
-  and uses your tokens. The requests are handed over on Claude Code's command
-  line, which other accounts on the same Mac can read while it runs. Panes on a
-  named login are left out: they get no label and nothing is sent for them.
+- **Writes labels, if you turn on AI PANE LABELS.** The first start asks, and it
+  stays off if you skip the intro. When on, it sends a pane's latest requests to
+  a small Claude model through your own Claude Code, and uses your tokens. The
+  requests are handed over on Claude Code's command line, which other accounts
+  on the same Mac can read while it runs. Panes on a named login are left out:
+  they get no label and nothing is sent for them.
 - **Keeps the cache warm, if you turn on KEEP CACHE WARM or KEEP WARM AFTER.**
-  Both are off by default. harNES types a one-line message into a Claude Code
-  pane about every 50 minutes: while its jobs run, at most 12 times in a row,
-  or for as long after your last prompt as you set. Claude answers, and that
-  uses your tokens.
+  The first start asks about KEEP CACHE WARM, which stays off if you skip the
+  intro. KEEP WARM AFTER is off by default. harNES types a one-line message into
+  a Claude Code pane about every 50 minutes: while its jobs run, at most 12
+  times in a row, or for as long after your last prompt as you set. Claude
+  answers, and that uses your tokens.
 - **Starts Codex's background service when you summon Codex.** harNES does not
   stop it afterward. `codex app-server daemon stop` does.
 - **Saves your quests.** Titles, prompts, commands and results go into a
@@ -79,7 +81,7 @@ What harNES passes to a Codex partner is handed over on the command line of
 A Codex partner starts in Codex's read-only sandbox. A Claude Code partner has
 its editing tools turned off, but it keeps Bash, so it can still run commands
 that change files. That is not a sandbox. If your CLAUDE COMMAND or CODEX
-COMMAND line turns approval prompts or the sandbox off, harNES drops that flag for the
+COMMAND line turns permission prompts or the sandbox off, harNES drops that flag for the
 partner; your own panes keep it. If your own `~/.claude/settings.json` turns
 prompts off, that still applies to a Claude Code partner.
 

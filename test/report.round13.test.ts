@@ -33,6 +33,7 @@ import type { Lifecycle } from '../src/main/lifecycle'
 import type { IpcRouter } from '../src/main/ipc/router'
 import { reportNone, sweepPicks, whoOf } from '../src/renderer/components/QuestRail'
 import { makePane } from './helpers/pane'
+import { clearDir } from './helpers/clearDir'
 
 const SESSION = '13131313-0000-4000-8000-000000000001'
 const SLUG = '-w-r13-report'
@@ -48,8 +49,7 @@ beforeEach(() => {
   fs.mkdirSync(sub, { recursive: true })
   fs.writeFileSync(path.join(root, SLUG, `${SESSION}.jsonl`), J([{ type: 'user', timestamp: at(0), uuid: 'u0', message: { role: 'user', content: '[text:10]' } }]))
 })
-// A watcher let go as the test ended may still be writing its last file.
-afterEach(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }))
+afterEach(() => clearDir(root))
 
 const prompt = (uuid: string, text = 'Placeholder task') => ({ type: 'user', timestamp: at(100), uuid, message: { role: 'user', content: text } })
 const text = (uuid: string, ms: number, words: string, stop: string | null = null) => ({ type: 'assistant', timestamp: at(ms), uuid, message: { id: `msg_${uuid}`, role: 'assistant', stop_reason: stop, content: [{ type: 'text', text: words }] } })

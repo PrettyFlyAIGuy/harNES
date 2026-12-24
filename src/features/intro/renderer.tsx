@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { displayArchetype } from '@core/archetypes'
 import type { AppSnapshot, HarnesApi } from '@shared/ipc'
+import { asksNow, leaveTo } from '../../renderer/keyboard'
 import type { FeatureUi, RendererFeature } from '../../renderer/feature'
 import { INTRO_KEY, type IntroView } from './core'
 import type { IntroApi } from './ipc'
@@ -33,8 +34,18 @@ function Intro({ snap, replay }: { snap: AppSnapshot; replay: boolean }) {
           const s = sessions.find((p) => p.id === stage.active)
           return s ? displayArchetype(s, { mode: settings.classMode, roster: settings.roster, families: settings.familyRoster }) : null
         },
-        asks: () => now.current.sessions.find((p) => p.id === now.current.stage.active)?.status === 'needs-you',
+        asks: () => now.current.stage.active !== null && asksNow(now.current.stage.active),
         panes: () => now.current.sessions.length + now.current.terminals.length,
+        letGo: () => {
+          const id = now.current.stage.active
+          if (id === null || !root.current) return false
+          leaveTo(id)
+          // No dialog any more either, or the board would still count it as one that is open.
+          root.current.removeAttribute('role')
+          root.current.removeAttribute('aria-modal')
+          root.current.dataset['leaving'] = ''
+          return true
+        },
         reached: () => void api.introReached(),
         ended: () => void api.introEnd(),
       })

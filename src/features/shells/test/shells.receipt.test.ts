@@ -158,3 +158,44 @@ describe("told only in the helper's own file (2026-12-22)", () => {
     expect(b.shells.get('bfern0001')!.notice).toBeNull()
   })
 })
+
+describe('a kill in a call that goes to the background (2026-12-23)', () => {
+  // The call `t2` is answered with a task id of its own: at once (run in the background), or after a while (moved there).
+  const world = (cmd: string, from: number, sent: number, by: typeof HELPER | Record<string, never> = HELPER) => {
+    const b = newBook()
+    absorb(b, call('t1', 'npx serve', T0), HELPER)
+    absorb(b, answer('t1', T0 + 1000, 'bfern0001'), HELPER)
+    const rows: Array<[number, () => void]> = [
+      [from, () => absorb(b, call('t2', cmd, T0 + from * 1000), by)],
+      [sent, () => absorb(b, answer('t2', T0 + sent * 1000, 'bkill0001'), by)],
+      [60, () => absorb(b, queue('enqueue', envelope('bfern0001', 't1', 144), T0 + 60_000))],
+    ]
+    for (const [, run] of rows.sort((x, y) => x[0] - y[0])) run()
+    return b
+  }
+  const word = (b: ReturnType<typeof newBook>) => { const v = viewOf(b.shells.get('bfern0001')!, 'p', ctx)!; return [v.state, v.receipt!.state] }
+  it.each([
+    ['run in the background, the end half a second after its answer', 59.4, 59.5],
+    ['run in the background, its kill half a minute after its answer', 30, 30.1],
+    ['moved to the background after the end', 59.8, 72],
+  ])('%s: STOPPED by its agent, who knows', (_n, from, sent) => {
+    expect(word(world('sleep 3; pkill -f "npx serve"', from, sent))).toEqual(['stopped', 'delivered'])
+    // The same from its saved book.
+    expect(word(bookFromFacts(JSON.parse(JSON.stringify(bookFacts(world('pkill -f "npx serve"', from, sent), {})))).book)).toEqual(['stopped', 'delivered'])
+  })
+  it.each([
+    ['names another command', 'pkill -f "npx other"', 59, 59.5, HELPER],
+    ['begun after the end', 'pkill -f "npx serve"', 61, 62, HELPER],
+    ['another helper\'s', 'pkill -f "npx serve"', 59, 59.5, { helper: 'a2', helperName: 'moss' }],
+  ] as const)('one that %s stops nothing: FAILED, and nobody was told', (_n, cmd, from, sent, by) => {
+    expect(word(world(cmd, from, sent, by as typeof HELPER))).toEqual(['failed', 'unconfirmed'])
+  })
+  it('one whose own end came before: it had nothing to do with it', () => {
+    const b = newBook()
+    absorb(b, call('t1', 'npx serve', T0), HELPER); absorb(b, answer('t1', T0 + 1000, 'bfern0001'), HELPER)
+    absorb(b, call('t2', 'pkill -f "npx serve"', T0 + 20_000), HELPER); absorb(b, answer('t2', T0 + 20_100, 'bkill0001'), HELPER)
+    absorb(b, queue('enqueue', envelope('bkill0001', 't2', 1), T0 + 21_000))
+    absorb(b, queue('enqueue', envelope('bfern0001', 't1', 144), T0 + 60_000))
+    expect(word(b)).toEqual(['failed', 'unconfirmed'])
+  })
+})

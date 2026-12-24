@@ -177,8 +177,11 @@ export function SummonButton({
   onAdd,
   catalog,
   remembered,
+  missing,
 }: {
   pane: Session
+  /** Agents not on this Mac at all (AppSnapshot.startMissing). */
+  missing?: Record<string, boolean>
   onAdd: (agentId: string, choice: PartnerChoice, plan?: ReviewPlan) => Promise<unknown>
   /** What each agent says it can run. See core/models. */
   catalog: ModelCatalog
@@ -192,7 +195,9 @@ export function SummonButton({
   // pane's own harness (main refuses that too).
   const others = ADAPTERS.filter((a) => a.id !== pane.agentId)
   const [chosen, setPick] = useState<string | null>(null)
-  const pick = others.some((a) => a.id === chosen) ? chosen! : (others[0]?.id ?? null)
+  const pick = others.some((a) => a.id === chosen) ? chosen! : ((others.find((a) => missing?.[a.id] !== true) ?? others[0])?.id ?? null)
+  /** Said on the button: the window behind it could only fail. */
+  const absent = pick !== null && missing?.[pick] === true
   const [busy, setBusy] = useState(false)
   const hostRef = useRef<HTMLDivElement | null>(null)
   const buttonRef = useRef<HTMLButtonElement | null>(null)
@@ -255,9 +260,9 @@ export function SummonButton({
         type="button"
         className="stage-eject"
         onClick={() => { setProblem(false); setOpen((o) => !o) }}
-        title={pick ? `${verb}: check this pane's work. This pane is DEV, ${getAdapter(pick).label} is QA. Summons is in ALPHA.` : 'No other agent to summon'}
-        aria-label={verb}
-        disabled={!pick}
+        title={absent ? `${getAdapter(pick!).label} isn’t installed on this Mac. Install it, and it can check this pane’s work.` : pick ? `${verb}: check this pane's work. This pane is DEV, ${getAdapter(pick).label} is QA. Summons is in ALPHA.` : 'No other agent to summon'}
+        aria-label={absent ? `${verb}, not installed` : verb}
+        disabled={!pick || absent}
       >
         {/* For the host's one-row ledger, as a narrow pane runs out of room:
             .ledger-tag (ALPHA) goes first, then .ledger-long (the harness's
@@ -270,7 +275,7 @@ export function SummonButton({
         ) : (
           verb
         )}{' '}
-        <span className="sm-alpha ledger-tag">ALPHA</span>
+        <span className="sm-alpha ledger-tag">{absent ? 'NOT INSTALLED' : 'ALPHA'}</span>
       </button>
       {/* A COMMAND WINDOW OVER THE BOARD, like CONFIG - not a popover under the
           button. It used to be drawn right here, inside the stage's header, and

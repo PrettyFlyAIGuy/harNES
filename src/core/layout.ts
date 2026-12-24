@@ -16,10 +16,12 @@
  * boot, and never to a half-applied board.
  */
 
+import { cleanBoardRun, cleanCutOff, type BoardRun, type CutOff } from './cutOff'
 import { NOTHING_LATER, cleanLater, type LaterState } from './later'
+import { cleanStartSeen, type StartSeen } from './startFlags'
 import { launchChoice } from './models'
 import { isWorktreePath } from './worktree'
-import { MAX_VISIBLE } from './stage'
+import { MAX_VISIBLE, type StageState } from './stage'
 import { type TerminalFontSetting } from './theme'
 import type { PaneCaps } from '@shared/types'
 import { cleanSavedBinding } from './binding'
@@ -70,6 +72,9 @@ export interface PersistedPane {
   lastActivityAt?: number | null
   /** Its agent had died and was not opened again. See Pane.diedAt. */
   diedAt?: number | null
+  /** Its agent was in the middle of a turn as this was saved; and what was said of an earlier one. See core/cutOff. */
+  midTurn?: true
+  cutOff?: CutOff
   /**
    * The class it was loaded as, or null for derived. Persisted because it is
    * a CHOICE - a restored party that came back wearing different bodies would
@@ -250,6 +255,8 @@ export interface PersistedLayout {
   version: number
   /** See DEFAULTS_MARK. */
   defaults: number
+  /** Saved by a harNES that keeps the closes of ejected panes (main/closedPanes). */
+  closes?: true
   window: WindowBounds | null
   systemId: string
   terminalFont: TerminalFontSetting
@@ -258,7 +265,7 @@ export interface PersistedLayout {
   projects: Record<string, ProjectChoice>
   /** Every folder loaded here. See ShelfRecord. */
   shelf: ShelfRecord
-  stage: { active: string | null; pinned: string[] }
+  stage: StageState
   settings: Settings
   /** The spellbook. Written by hand as often as by the app, so parsed hostilely. */
   spells: Spell[]
@@ -266,6 +273,10 @@ export interface PersistedLayout {
   features: FeatureData
   /** What the owner put away until tomorrow. See core/later. */
   later: LaterState
+  /** What each agent's command line was last seen to do. See core/startFlags. */
+  startSeen: StartSeen
+  /** The run of harNES that saved this. See core/cutOff. */
+  run?: BoardRun | undefined
 }
 
 /**
@@ -288,6 +299,7 @@ export const EMPTY_LAYOUT: PersistedLayout = {
   spells: cleanSpells(undefined),
   features: {},
   later: NOTHING_LATER,
+  startSeen: {},
 }
 
 function isFinite_(v: unknown): v is number {
@@ -321,20 +333,17 @@ function cleanBounds(v: unknown): WindowBounds | null {
  * enforces the visible cap, which a file could otherwise exceed.
  */
 export function cleanStage(
-  stage: { active: unknown; pinned: unknown },
+  stage: { active: unknown; pinned: unknown; beside?: unknown },
   knownIds: string[],
-): { active: string | null; pinned: string[] } {
+): StageState {
   const known = new Set(knownIds)
   const active = typeof stage.active === 'string' && known.has(stage.active) ? stage.active : null
-  const pinnedRaw = Array.isArray(stage.pinned) ? stage.pinned : []
-  const pinned: string[] = []
-  for (const id of pinnedRaw) {
-    if (typeof id !== 'string') continue
-    if (!known.has(id) || id === active || pinned.includes(id)) continue
-    pinned.push(id)
-  }
-  // The active pane occupies one of the visible slots.
-  return { active, pinned: pinned.slice(0, MAX_VISIBLE - 1) }
+  const ids = (raw: unknown): string[] => [...new Set(Array.isArray(raw) ? raw : [])].filter((id): id is string => typeof id === 'string' && known.has(id))
+  // The active pane occupies one of the visible slots, held or not.
+  let room = MAX_VISIBLE - 1
+  const pinned = ids(stage.pinned).filter((id) => id === active || room-- > 0)
+  const beside = ids(stage.beside).filter((id) => id !== active && !pinned.includes(id) && room-- > 0)
+  return { active, pinned, ...(beside.length > 0 ? { beside } : {}) }
 }
 
 /**
@@ -376,6 +385,8 @@ export function cleanPanes(v: unknown): PersistedPane[] {
       lastPromptAt: isFinite_(p['lastPromptAt']) && p['lastPromptAt'] > 0 ? p['lastPromptAt'] : null,
       lastActivityAt: isFinite_(p['lastActivityAt']) && p['lastActivityAt'] > 0 ? p['lastActivityAt'] : null,
       ...(isFinite_(p['diedAt']) && p['diedAt'] > 0 ? { diedAt: p['diedAt'] } : {}),
+      ...(p['midTurn'] === true ? { midTurn: true } : {}),
+      ...(cleanCutOff(p['cutOff']) ? { cutOff: cleanCutOff(p['cutOff']) } : {}),
       archetype: typeof p['archetype'] === 'string' && p['archetype'] ? (p['archetype'] as string) : null,
       randomClass: typeof p['randomClass'] === 'string' && p['randomClass'] ? (p['randomClass'] as string) : null,
       firstModel: typeof p['firstModel'] === 'string' && p['firstModel'].trim() ? (p['firstModel'] as string).trim() : null,
@@ -404,12 +415,14 @@ export interface LayoutInput {
   projects: Record<string, ProjectChoice>
   /** Optional for the same reason as `features`. */
   shelf?: ShelfRecord
-  stage: { active: string | null; pinned: string[] }
+  stage: StageState
   settings: Settings
   spells: Spell[]
   /** Optional, so a caller with no features still compiles and saves. */
   features?: FeatureData
   later?: LaterState
+  startSeen?: StartSeen
+  run?: BoardRun | undefined
 }
 
 /**
@@ -524,6 +537,7 @@ export function serializeLayout(input: LayoutInput, slices: readonly LayoutSlice
   return {
     version: LAYOUT_VERSION,
     defaults: DEFAULTS_MARK,
+    closes: true,
     window: cleanBounds(input.window),
     systemId: typeof input.systemId === 'string' && input.systemId
       ? input.systemId
@@ -537,6 +551,8 @@ export function serializeLayout(input: LayoutInput, slices: readonly LayoutSlice
     spells: cleanSpells(input.spells),
     features: cleanFeatureData(input.features ?? {}, slices, new Set(panes.map((p) => p.id))),
     later: cleanLater(input.later),
+    startSeen: cleanStartSeen(input.startSeen),
+    ...(cleanBoardRun(input.run) ? { run: cleanBoardRun(input.run) } : {}),
   }
 }
 
@@ -562,6 +578,7 @@ export function parseLayout(text: string, slices: readonly LayoutSlice[] = [], c
   return {
     version: LAYOUT_VERSION,
     defaults: DEFAULTS_MARK,
+    ...(d['closes'] === true ? { closes: true as const } : {}),
     window: cleanBounds(d['window']),
     systemId: typeof d['systemId'] === 'string' && d['systemId']
       ? d['systemId']
@@ -574,13 +591,15 @@ export function parseLayout(text: string, slices: readonly LayoutSlice[] = [], c
     // again. See backfillShelf.
     shelf: 'shelf' in d ? cleanShelf(d['shelf']) : backfillShelf({}, Object.keys(projects)),
     stage: cleanStage(
-      { active: stageRaw['active'], pinned: stageRaw['pinned'] },
+      { active: stageRaw['active'], pinned: stageRaw['pinned'], beside: stageRaw['beside'] },
       panes.map((p) => p.id),
     ),
     settings: cleanSettings(d['defaults'] === DEFAULTS_MARK ? d['settings'] : withOldDefaults(d['settings'], contributions)),
     spells: cleanSpells(d['spells']),
     features: cleanFeatureData(readFeatureData(d), slices, new Set(panes.map((p) => p.id))),
     later: cleanLater(d['later']),
+    startSeen: cleanStartSeen(d['startSeen']),
+    ...(cleanBoardRun(d['run']) ? { run: cleanBoardRun(d['run']) } : {}),
   }
 }
 

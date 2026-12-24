@@ -15,6 +15,7 @@ import { Retry } from '@core/retry'
 import { paneLabel } from '@core/quests'
 import { fallbackTitle } from '@core/transcript'
 import type { PersistedLayout } from '@core/layout'
+import type { Deciding } from './deciding'
 import type { EventBus } from './events'
 import { readToEnd } from './lastRead'
 import { log } from './log'
@@ -33,6 +34,8 @@ export interface OwedReadsDeps {
   panes: ReadonlyMap<string, Pane>
   events: Pick<EventBus, 'emit'>
   changed?: () => void
+  /** When its owner closed this pane, if they did (main/closedPanes). */
+  closedAt?: (paneId: string) => number | undefined
   noticeDir?: string | null
   /** Waits (tests). */
   sleep?: (ms: number) => Promise<void>
@@ -43,6 +46,8 @@ export interface OwedReads {
   expect(layout: Pick<PersistedLayout, 'panes'>): void
   /** The board has settled: read what nobody follows. */
   start(): Promise<void>
+  /** How far this session is, for a quest of its that no pane reads (main/deciding). Null: read, or none of these. */
+  deciding(sessionId: string): Deciding | null
 }
 
 const sleepFor = (ms: number): Promise<void> => new Promise((r) => void setTimeout(r, ms).unref?.())
@@ -59,7 +64,17 @@ export function createOwedReads(deps: OwedReadsDeps): OwedReads {
       // Another agent's conversation (Codex): the pane it was in may be on a new one.
       || (s.file !== undefined && adapterFileOf(p) === s.file))
 
+  /** Those not read yet, each with the furthest it ever got; null: not started. */
+  let owed: Map<string, { through: number; failed: boolean }> | null = null
+
   return {
+    deciding(sessionId) {
+      if (!owed) return { state: 'reading', at: 'not begun' }
+      const s = owed.get(sessionId)
+      if (!s) return null
+      if (s.failed) return { state: 'blocked', at: `${s.through}` }
+      return { state: 'reading', at: s.through > 0 ? `${s.through}` : `before it ${[...owed.values()].reduce((n, x) => n + x.through, 0)} ${owed.size}` }
+    },
     expect(layout) {
       for (const p of layout.panes) {
         if (getAdapter(p.agentId ?? DEFAULT_AGENT_ID).identity !== 'assign') continue
@@ -76,6 +91,7 @@ export function createOwedReads(deps: OwedReadsDeps): OwedReads {
       const retry = new Retry()
       let list = quests.followedSessions().filter((s) => !followed(s))
       if (list.length) log.info('owed-reads', { n: list.length })
+      owed = new Map(list.map((s) => [s.sessionId, { through: 0, failed: false }]))
       const left = new Set<string>()
       for (const s of list) {
         // The board has its turn between sessions.
@@ -83,21 +99,23 @@ export function createOwedReads(deps: OwedReadsDeps): OwedReads {
         const root = projectsRootFor(s.profile)
         const transcript = path.join(root, s.slug, `${s.sessionId}.jsonl`)
         const pane = panes.get(s.paneId)
+        // Its owner had closed that pane: what is read of it now belongs to that close (main/closedPanes).
+        const closed = pane ? undefined : deps.closedAt?.(s.paneId)
         // THE FEATURES READ IT TOO: as a session its pane moved on from, or as a pane's that is gone.
         if (s.file === undefined) {
           if (pane) leftSession(pane, { transcriptPath: transcript, ownerUnproven: s.guessed })
-          else deps.events.emit('pane-ejected', { paneId: s.paneId, label: s.label, sessions: [{ transcript, profile: s.profile, owner: s.guessed ? 'guessed' : 'proved' }], cwd: s.cwd, by: 'itself' })
+          else deps.events.emit('pane-ejected', { paneId: s.paneId, label: s.label, sessions: [{ transcript, profile: s.profile, owner: s.guessed ? 'guessed' : 'proved' }], cwd: s.cwd, ...(closed === undefined ? { by: 'itself' as const } : { by: 'owner' as const, at: closed, stopped: [] }) })
         }
         if (!pane && !left.has(s.paneId)) {
           left.add(s.paneId)
-          quests.detachPane(s.paneId, s.label)
+          quests.detachPane(s.paneId, s.label, undefined, 'itself', closed)
         }
       }
       while (list.length) {
         const again: FollowedSession[] = []
         for (const s of list) {
           const key = `${s.profile ?? ''}|${s.sessionId}`
-          if (followed(s)) continue
+          if (followed(s)) { owed!.delete(s.sessionId); continue }
           if (!retry.due(key, Date.now())) {
             again.push(s)
             continue
@@ -109,8 +127,11 @@ export function createOwedReads(deps: OwedReadsDeps): OwedReads {
             : { paneId: s.paneId, generation: pane ? ownerOf(pane).generation : null, proof: 'transcript' as const, label: s.label, profile: s.profile }
           const whole = s.file !== undefined
             ? await readAdapterSession({ file: s.file, agentId: s.agentId ?? DEFAULT_AGENT_ID, owner }, quests)
-            : await readToEnd({ sessionId: s.sessionId, slug: s.slug, root: projectsRootFor(s.profile), owner, noticeDir }, quests, deps.changed)
+            : await readToEnd({ sessionId: s.sessionId, slug: s.slug, root: projectsRootFor(s.profile), owner, noticeDir }, quests, deps.changed, (n) => { const o = owed!.get(s.sessionId); if (o && n > o.through) o.through = n })
+          const o = owed!.get(s.sessionId)
+          if (o) o.failed = !whole
           if (whole) {
+            owed!.delete(s.sessionId)
             retry.ok(key)
             quests.unfollowLater(s.sessionId, s.profile, SETTLE_MS)
           } else {

@@ -227,10 +227,11 @@ export interface FeatureUi {
   /**
    * Something about this pane that is not a merc but needs you (browsers it left
    * running), drawn first under its NEEDS ATTENTION in the quest log. Null for
-   * nothing; a pane with an answer is listed even with no quests. Also asked
-   * with ORPHAN_DETACHED, for what closed panes left.
+   * nothing; a pane with an answer is listed even with no quests.
    */
   questAttention?(paneId: string): ReactNode
+  /** What panes no longer on the board left running, each with the label it left under: it joins that pane's own box and card. */
+  questGone?(): Array<{ label: string; node: ReactNode }>
   /** How many things questAttention draws there: counted with the pane's quests that need you, so no heading, card or tile leaves them out. */
   questAttentionCount?(paneId: string): number
   /** At the far end of the pane's status row on its card, before the merc counter (a running shell). */
@@ -363,6 +364,7 @@ export function mergeFeatureUis(all: ReadonlyArray<{ key: string; label?: string
     questCamps: (id: string): QuestCamp[] => uis.flatMap(({ ui }) => ui.questCamps?.(id) ?? []),
     questOrphanCamps: (id: string): QuestCamp[] => uis.flatMap(({ ui }) => ui.questOrphanCamps?.(id) ?? []),
     questAttention: (id: string) => pieces('questAttention', (ui) => ui.questAttention?.(id)),
+    questGone: (): Array<{ label: string; node: ReactNode }> => uis.flatMap(({ ui }) => ui.questGone?.() ?? []),
     questAttentionCount: (id: string): number => uis.reduce((n, { ui }) => n + (ui.questAttentionCount?.(id) ?? 0), 0),
     onClearQuests: (ids: string[], picks?: QuestPick[]): void => { for (const { ui } of uis) ui.onClearQuests?.(ids, picks) },
     overlay: pieces('overlay', (ui) => ui.overlay, 'gone'),

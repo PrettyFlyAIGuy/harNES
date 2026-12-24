@@ -17,7 +17,7 @@ import type { AgentAdapter, AgentReading, RecordReader } from '../agents/types'
 import { NODE_FS } from '../agents/nodeFs'
 import { AgentChats, type AgentChat, type LockHolder } from './agentChats'
 import { contextPercentFromScreen } from '@core/context'
-import { agentInForeground, type AgentCommand } from '@core/foreground'
+import { agentInForeground, askedOnLine, isAgentJob, type AgentCommand } from '@core/foreground'
 import { sharedProjects } from '@core/branch'
 import { sortMercs } from '@core/subagents'
 import { fallbackTitle, projectSlug } from '@core/transcript'
@@ -217,6 +217,7 @@ async function readRecord(memo: RecordMemo, adapter: AgentAdapter, paneId: strin
     contextWindow: r.contextWindow ?? 0,
     contextInferred: r.contextInferred ?? false,
     access: r.access ?? null,
+    ...(r.accessAt ? { accessAt: r.accessAt } : {}),
   }
   return memo.reading
 }
@@ -554,6 +555,11 @@ async function newTranscripts(pane: Pane, panes: Iterable<Pane>): Promise<string
   return found.sort((a, b) => b.mtime - a.mtime).map((x) => x.id)
 }
 
+/** When the last look that found no agent in a terminal began. */
+const bareAt = new WeakMap<Pane, number>()
+/** An agent is in the process list this soon after the ENTER that ran it. */
+const RUNS_WITHIN_MS = 2_000
+
 /**
  * Notice an agent starting or stopping inside a shell pane.
  *
@@ -571,6 +577,7 @@ async function refreshShells(deps: ReaderDeps, wanted: () => boolean): Promise<b
   // HELD HELPERS OF A BACKGROUNDED AGENT: their host, re-checked on this look.
   const rechecked = await recheckHeld(deps)
 
+  const looked = Date.now()
   const pids = new Map<number, Pane>()
   for (const pane of shells) {
     const pid = ptyPid(pane.id)
@@ -605,10 +612,19 @@ async function refreshShells(deps: ReaderDeps, wanted: () => boolean): Promise<b
     }
 
     const found = agentInForeground(foreground.get(pid) ?? [], commands)
+    pane.agentJob = found !== null && isAgentJob(foreground.get(pid) ?? [], found)
     if (found !== pane.running) {
       if (found) {
         // PROMOTED. It takes the class and the agent it is actually running, as a load would have given it, and
         // KEEPS ITS NUMBER: counted among the others it went from P3 to P4. 0 is a board saved before terminals had one.
+        // STARTED, NOT ASKED ANYTHING (2026-12-23): the ENTER that ran it was the shell's and no prompt, or its banner reads
+        // WORKING and then DONE. From here on as a pane harNES starts itself ('boot'). Left as it was when in doubt: a
+        // second ENTER that may be a prompt already, a question on the line, an agent back from Ctrl-Z.
+        if (!pane.suspended && (pane.promptBefore ?? 0) < (bareAt.get(pane) ?? pane.startedAt) - RUNS_WITHIN_MS && !askedOnLine(foreground.get(pid) ?? [], found)) {
+          pane.settle.reset()
+          pane.settle.caused('boot', steadyNow())
+        }
+        pane.suspended = false
         pane.running = found
         pane.agentId = found
         if (pane.slot === 0) pane.slot = nextPartySlot(panes.values())
@@ -653,6 +669,8 @@ async function refreshShells(deps: ReaderDeps, wanted: () => boolean): Promise<b
       }
       changed = true
     }
+
+    if (!found) bareAt.set(pane, looked)
 
     // The transcript appears a moment after the process does, so the search runs
     // every tick until it finds one rather than once at promotion.

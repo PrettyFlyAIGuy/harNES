@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <title>About harNES</title>
+  <!-- NO SCRIPT RUNS HERE (main/about turns JavaScript off as well). The buttons
+       are links; main decides what each one does (core/about). The build puts
+       the app's version in (vite.config.ts, aboutVersion). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="./about.css">
+</head>
+<body>
+  <main>
+    <h1 class="pill"><span class="pill-in">har<span class="pill-nes">NES</span></span></h1>
+    <p class="console">AGENT CONSOLE</p>
+    <p class="version">VERSION %HARNES_VERSION%</p>
+    <p class="maker">MADE BY <b>PrettyFlyAIGuy</b></p>
+    <div class="accounts">
+      <a href="https://x.com/PrettyFlyAIGuy" aria-label="X: @PrettyFlyAIGuy" draggable="false"><svg viewBox="0 0 1200 1227" aria-hidden="true"><path fill="currentColor" d="M714.163 519.284L1160.89 0H1055.03L667.137 450.887L357.328 0H0L468.492 681.821L0 1226.37H105.866L515.491 750.218L842.672 1226.37H1200L714.137 519.284H714.163ZM569.165 687.828L521.697 619.934L144.011 79.6944H306.615L611.412 515.685L658.88 583.579L1055.08 1150.3H892.476L569.165 687.854V687.828Z"/></svg>@PrettyFlyAIGuy</a>
+      <a href="https://github.com/PrettyFlyAIGuy" aria-label="GitHub: PrettyFlyAIGuy" draggable="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>PrettyFlyAIGuy</a>
+      <a href="https://flyaiguy.com/" draggable="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M8 .75a7.25 7.25 0 1 0 0 14.5a7.25 7.25 0 1 0 0-14.5zM8 .75c-4.4 4-4.4 10.5 0 14.5c4.4-4 4.4-10.5 0-14.5zM.75 8h14.5"/></svg>flyAIguy.com</a>
+    </div>
+    <div class="terms">
+      <p>The code is open source under the GPL v3.</p>
+      <p>The characters, art, name and logo are not.</p>
+    </div>
+    <nav>
+      <a href="https://harnes.app/" draggable="false">WEBSITE</a>
+      <a href="https://github.com/PrettyFlyAIGuy/harNES" draggable="false">SOURCE CODE</a>
+      <a href="harnes-about:licenses" draggable="false">LICENSES</a>
+    </nav>
+    <p class="owner">© 2026 PrettyFlyAIGuy</p>
+  </main>
+</body>
+</html>

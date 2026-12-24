@@ -19,7 +19,7 @@ import { HintKeys, keepTab, useMenuKeys } from './menuFrame'
 import { CONFIG_BANNER, OPEN_SETTINGS } from '@core/bannerHelp'
 import { SHORTCUTS } from '@core/boardKeys'
 import { parseStart, startNotes } from '@core/startCommand'
-import { checkLines, failureLine, observedLine, sameLine, type StartCheck, type StartFailure, type StartLine, type StartObservation } from '@core/startFlags'
+import { checkLines, failureLine, observedNow, sameLine, type StartCheck, type StartFailure, type StartLine, type StartObservation } from '@core/startFlags'
 import { modelButton } from '@core/loadBar'
 import {
   CONFIG_TABS,
@@ -45,6 +45,10 @@ import { FEATURE_SETTINGS } from '../../features/data'
 import { agentIds, getAdapter } from '../../agents'
 // Same rule for themes - including any a user dropped in ~/.harnes/systems.
 import { DEFAULT_SYSTEM_ID, SYSTEMS, getSystem, systemIds } from '../../systems'
+
+/** A flag in the help is never broken at its dashes ("codex -" / "-search"). By style, not by a character: the text can be copied. */
+export const wholeFlags = (text: string): React.ReactNode[] =>
+  text.split(/((?<=^|\s)--?\w[\w-]*)/).map((t, i) => (i % 2 ? <span key={i} style={{ whiteSpace: 'nowrap' }}>{t}</span> : t))
 
 /** The host's rows, with whatever the features in this build add. */
 const SPECS = settingSpecs(FEATURE_SETTINGS)
@@ -554,18 +558,21 @@ export function SettingsMenu({
     if (!id || !rules) return []
     const line = lineFor(spec.key as 'claudeStart' | 'codexStart')
     const saved = String(valueOf(spec) ?? '')
-    const parsed = parseStart(saved, rules)
+    // What the row says is about the line on show: the one being typed, else the saved one.
+    const parsed = parseStart(line, rules)
     const missing = startMissing?.[id] === true
     // Not found is said above, and only while it is still so.
     const failed = startFailures?.[id]?.missing ? undefined : startFailures?.[id]
-    const observed = observedLine(startObserved?.[id], saved, rules.name)
     const check = checks[id]
+    const checked = !!check && sameLine(check.line, line)
+    const found = checked && check.found !== undefined ? check.found : sameLine(line, saved) ? startFound?.[id] ?? null : null
+    const observed = observedNow(startObserved?.[id], saved, rules.name, { missing, check, found: sameLine(line, saved) ? found : startFound?.[id] ?? null })
     // A pane's report speaks for the saved line only: a line being typed is the probe's.
     const reported = !!observed && sameLine(line, saved)
-    const checking = !!checkStart && !reported && (!check || !sameLine(check.line, line))
+    const checking = !!checkStart && !reported && !checked
     return [
       ...(missing ? [{ text: `${rules.product ?? rules.name} was not found on this Mac. Install it, or type its full path\u00a0here.`, tone: 'red' as const }] : []),
-      ...startNotes(parsed, rules, startFound?.[id] ?? null, missing).map((text) => ({ text, tone: 'neutral' as const })),
+      ...startNotes(parsed, rules, found, missing).map((text) => ({ text, tone: 'neutral' as const })),
       ...(checking && !missing ? [{ text: 'Checking\u2026', tone: 'neutral' as const }] : []),
       ...checkLines(check, line, rules.name, reported),
       ...(failed ? [failureLine(failed, saved)] : []),
@@ -897,7 +904,7 @@ export function SettingsMenu({
           ) : (
             <>
               <span className="cfg-detail-what">
-                {detail}
+                {wholeFlags(detail ?? '')}
                 {focusedDefault ? <span className="cfg-default"> Default: {focusedDefault}.</span> : null}
               </span>
               {focused?.key === 'notifyNeedsYou'

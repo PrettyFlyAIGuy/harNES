@@ -149,7 +149,7 @@ html, body, #root {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .now-v.empty { color: var(--hn-text-dim); }
-.now-slot { font-size: 13px; color: var(--hn-selected); }
+.now-slot { color: var(--hn-selected); white-space: nowrap; }
 .yourturn { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; align-items: stretch; }
 button.yourturn { cursor: pointer; }
 button.yourturn:focus-visible { outline: 2px solid var(--hn-accent); outline-offset: 2px; }
@@ -684,6 +684,13 @@ button.yourturn:hover .yt-name { color: var(--hn-selected); }
    that says "a shell lives here" without inventing a character for it. */
 .pcard.shellcard { opacity: 0.82; }
 .pcard.shellcard.active { opacity: 1; }
+/* A pane that is gone: when, over what is left of it. */
+.pcard-gone { display: flex; flex-direction: column; min-width: 0; height: 32px; }
+/* Two whole lines of 16px: the capitals' tails are not cut. */
+.pcard .pcard-gone > .pcard-peek { flex: none; font-family: var(--hn-font-label); font-size: 12px; letter-spacing: 1px; line-height: 16px; height: 16px; }
+.pcard .pcard-gone > .pcard-peek:only-child { margin-top: 8px; }
+.pcard-running { color: var(--hn-working-text); }
+.gone-cell { opacity: 0.55; }
 .shell-cell {
   /* The sprite's own lane, so the two card kinds line up exactly. Bordered
      rather than filled: an empty frame reads as a seat waiting for somebody. */
@@ -946,7 +953,9 @@ button.yourturn:hover .yt-name { color: var(--hn-selected); }
 .merc:focus-visible { outline: 1px solid var(--hn-accent); }
 .merc .elbow { width: 10px; height: 2px; background: #3c3c3c; flex-shrink: 0; }
 .merc .nm  { font-family: var(--hn-font-label); font-size: 13px; color: var(--hn-text-dim); }
-.merc .sub { font-family: var(--hn-font-body); font-size: 13px; color: var(--hn-text-dim); }
+.merc .sub { font-family: var(--hn-font-body); font-size: 13px; color: var(--hn-text-dim);
+             /* One line: a long tool name would otherwise make the whole list scroll sideways. */
+             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Arrival: cyan name, one blink, then it settles. */
 .merc.joined .nm, .merc.joined .sub { color: var(--hn-merc); }
 .merc.joined .elbow { background: var(--hn-merc); }
@@ -963,7 +972,8 @@ button.yourturn:hover .yt-name { color: var(--hn-selected); }
 .band-more { font-family: var(--hn-font-micro); font-size: 13px; color: var(--hn-text-dim);
              padding: 3px 18px; margin-left: 0; background: none; border: none;
              cursor: pointer; display: block; text-align: left; }
-.band-more:hover { color: var(--hn-text); }
+.band-more:not(.band-done):hover { color: var(--hn-text); }
+.band-more.band-done { cursor: default; }
 .band-more:focus-visible { outline: 2px solid var(--hn-accent); outline-offset: -2px; }
 
 /* THE DOCK: the rail's four verbs at its foot, in reach at every scroll
@@ -1408,6 +1418,14 @@ button.qgroup-kind.on { color: var(--hn-bg); background: var(--hn-text-dim); }
 /* How a quest stands, and why it is yours: said whole, never cut. */
 .qcard-peek.qhow { white-space: normal; text-wrap: balance; }
 .qorphan-why { padding: 6px 8px; }
+/* A gone pane's box, under its name: when it was closed, REOPEN, and what it was about. */
+.qclosed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; }
+.qclosed .qcard-report { font-family: var(--hn-font-label); font-size: 12px; line-height: 16px; letter-spacing: 1px; }
+.qclosed-when { font-size: 11px; letter-spacing: 1px; color: var(--hn-text-dim); }
+.qclosed-said { flex: 0 0 100%; font-family: var(--hn-font-body); font-size: 13px; color: var(--hn-text); text-wrap: balance; }
+.qclosed-about { flex: 0 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--hn-font-body); font-size: 13px; color: var(--hn-text-dim); }
+/* CLOSED PANES first: the selected pane's name again, over its own rows. */
+.rail-scope.qrest { flex: none; padding-top: 4px; }
 .qorphan-n { display: inline-flex; align-items: center; gap: 10px; margin-left: 4px; }
 .qorphan-n > .qgroup-n { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .qcard-peek.qcommand { color: var(--hn-text); overflow-wrap: anywhere; white-space: normal; }
@@ -1493,6 +1511,19 @@ button.qgroup-kind.on { color: var(--hn-bg); background: var(--hn-text-dim); }
 .hint.act:hover .hl, .hint.act:focus-visible .hl { color: var(--hn-text); }
 .hint.act:hover .hk, .hint.act:focus-visible .hk { color: var(--hn-selected); }
 .hint.act:focus-visible { outline: none; }
+.hint.act.on :is(.hl, .hk) { color: var(--hn-selected); }
+/* In the narrowest panes the second sentence would take most of the terminal's rows. */
+.ledger[data-name="slot"] ~ .stage-note .stage-note-more { display: none; }
+/* CUT OFF, in full or, in a narrow pane, in one line: the whole sentence is on its hover, and on its card's. */
+.stage-note-short { display: none; }
+@container stage (max-width: 360px) {
+  .stage-note-long { display: none; }
+  .stage-note-short { display: inline; }
+}
+/* A LOW WINDOW HAS ROOM FOR ONE NOTE: the first, about the chat. That a pane is held, SPLIT says too, lit in the foot. */
+@media (max-height: 600px) { .stage-note ~ .stage-note { display: none; } }
+/* SPLIT on the pane you are in: filled, as a switch that is on. */
+.stage-split.held { background: var(--hn-selected); color: var(--hn-bg); padding: 1px 5px; }
 .hl { color: var(--hn-text-dim); letter-spacing: 1px; }
 .hk { background: none; border: 0; font: inherit; padding: 0; color: var(--hn-text-dim); }
 /* ONE SIZE FOR EVERY SHORTCUT HINT (docs/DESIGN-SYSTEM.md §8.3): FIND's ⌘F,
@@ -1563,6 +1594,13 @@ button.hk:hover, button.hk:focus-visible { color: var(--hn-selected); outline: n
 }
 .drawer-name { font-family: var(--hn-font-label); font-size: 13px; color: var(--hn-text-dim); letter-spacing: 1px; }
 .drawer-count { font-family: var(--hn-font-body); font-size: 13px; color: var(--hn-text-dim); }
+/* A PATH ON ONE LINE. What is on the way gives, with an ellipsis; the drive and the folder itself do not. */
+.path-line { display: flex; min-width: 0; white-space: pre; }
+.path-way { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.path-drive, .path-name { flex: none; color: var(--hn-text); }
+.path-name { max-width: 80%; overflow: hidden; text-overflow: ellipsis; }
+.drawer-where { flex: 1; font-family: var(--hn-font-body); font-size: 15px; line-height: 18px; color: var(--hn-text-dim); }
+.drawer-from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The slot the carts stand in. Scrolls - a drawer holds more than one screen. */
 .drawer-slot {
@@ -1668,6 +1706,18 @@ button.hk:hover, button.hk:focus-visible { color: var(--hn-selected); outline: n
   display: flex; flex-direction: column; align-items: center; gap: 5px;
 }
 
+/* WHERE IT IS, on the cartridge's foot: only on one its name does not tell apart
+   (core/projects placeTags). It covers the connector, so no cartridge is taller for it. */
+.cart-pic { position: relative; display: block; width: 100%; }
+.cart-tag {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 25%; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--hn-font-label); font-size: 11px; line-height: 14px; letter-spacing: 0;
+  white-space: pre; text-align: center;
+  background: var(--hn-bg); color: var(--hn-text); border: 2px solid var(--hn-border);
+}
+.cart-tag.drive { background: var(--hn-text); color: var(--hn-bg); border-color: var(--hn-text); }
+
 /* No projects at all: two cartridges, each with what it does. See EmptyShelf. */
 .shelf-controls[hidden], .shelf-btn[hidden] { display: none; }
 .shelf-none { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; gap: 24px; padding: 14px; }
@@ -1693,6 +1743,7 @@ button.hk:hover, button.hk:focus-visible { color: var(--hn-selected); outline: n
   height: calc(2 * 1.35em); overflow: hidden;
   white-space: pre-line; word-break: normal; overflow-wrap: normal;
 }
+.cart-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 /* THE FOLDER LINE IS GONE FROM THE CART, rule and all. At 13px, dimmed to
    70%, in a 116px column, it rendered as "projects-kett…" - a truncated parent
    is not a disambiguation, it is a smudge under the name you were actually
@@ -2252,6 +2303,17 @@ button.hk:hover, button.hk:focus-visible { color: var(--hn-selected); outline: n
   clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px),
                      calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
 }
+/* WHAT THEY TYPED WAITS (WaitingWords): in the spell bar's place, or at the pane's foot without one. */
+.spellbar { position: relative; }
+.waiting { position: absolute; inset: 4px; z-index: 3; display: flex; align-items: center; gap: 12px; min-width: 0;
+           padding: 0 12px; background: var(--hn-bg); color: var(--hn-text); }
+.waiting.alone { inset: auto 16px 16px; height: 40px; border: 2px solid var(--hn-text); }
+.waiting-k { flex: none; font-family: var(--hn-font-label); font-size: 15px; letter-spacing: 1px; color: var(--hn-text); }
+/* Too long: its beginning goes, the end is what they are typing. */
+.waiting-say { flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; justify-content: flex-end; font-family: var(--hn-font-body); font-size: 15px; white-space: pre; }
+.waiting-say > span { flex: none; margin-right: auto; }
+.waiting-esc { flex: none; font-family: var(--hn-font-label); font-size: 13px; letter-spacing: 1px; color: var(--hn-text-dim); }
+@container spells (max-width: 420px) { .waiting-k { font-size: 12px; } .waiting-esc { display: none; } }
 .spellchip {
   display: flex; align-items: baseline; gap: 6px;
   font-family: var(--hn-font-label); font-size: 15px; letter-spacing: 1px;
@@ -2862,6 +2924,49 @@ button.hk:hover, button.hk:focus-visible { color: var(--hn-selected); outline: n
   .book .book-acts .railbtn, .book .edit-acts .railbtn { height: 32px; }
   .book .edit { gap: 6px; margin-bottom: 8px; }
 }
+/* CONFIG IN A SHORT WINDOW. At 840x480, the smallest there is, everything but
+   the rows took the whole height and not one setting could be seen. Below 720
+   the frame, the title and the tabs stand closer, the help is set in the small
+   reading size as one paragraph (whole, never cut), and KEYBOARD SHORTCUTS
+   shares the last line with the keys: at least three rows at every height,
+   the rest by scrolling. test/config.shortWindow.test.ts. */
+@media (max-height: 720px) {
+  .overlay:has(> .cfg:not(.roster)) { padding: 8px; }
+  .cfg:not(.roster) { position: relative; padding: 10px 14px 8px; }
+  .cfg:not(.roster) .cfg-head { margin-bottom: 6px; }
+  .cfg-restore { padding: 3px 10px; }
+  .cfg-tabs { margin: 0 0 6px; padding-bottom: 6px; }
+  .cfg-list { gap: 2px; }
+  .cfg-row { padding-top: 5px; padding-bottom: 5px; }
+  .cfg:not(.roster) .cfg-detail { display: block; margin-top: 6px; padding-top: 6px; font-size: 13px; line-height: 18px; height: 80px; overflow-y: auto; }
+  .cfg-detail-what, .cfg-effect { display: inline; }
+  .cfg-detail-what::after { content: ' '; }
+  .cfg-ref { position: static; align-self: flex-end; margin: 0; padding: 0; border: 0; height: 0; }
+  .cfg-ref-k { position: relative; top: 4px; line-height: 22px; }
+  .cfg:not(.roster) .cfg-keys { height: 22px; line-height: 22px; margin: 4px 200px 0 0; }
+  .cfg-ref[open] .cfg-ref-grid { left: 14px; right: 14px; bottom: 34px; margin: 0; gap: 4px 18px; padding: 8px 12px; }
+}
+/* PARTY ROSTER in a short window: its second row of classes and the help were cut
+   off at 840x480, with no way to scroll to them. Closer together, all twelve fit
+   with the help; IN and OUT stand in the card's corner. What is still too tall scrolls. */
+@media (max-height: 780px) {
+  .overlay:has(> .cfg.roster) { padding: 8px; }
+  .cfg.roster { padding: 10px 14px 8px; }
+  .cfg.roster .roster-mode { gap: 2px 10px; margin: 2px 0 4px; }
+  .cfg.roster .roster-mode-note { font-size: 13px; line-height: 18px; }
+  .cfg.roster .roster-body { flex: 1 1 157px; min-height: 0; overflow-y: auto; }
+  .cfg.roster .rgrid { gap: 0; margin-bottom: 0; }
+  .cfg.roster .rgrid-fam { font-size: 11px; line-height: 13px; }
+  .cfg.roster .rcell { padding: 5px 0; }
+  .cfg.roster .roster-cast { gap: 4px 12px; margin-bottom: 0; }
+  .cfg.roster .roster-card { position: relative; padding: 1px 4px; gap: 0; }
+  .cfg.roster .roster-name { min-height: 0; line-height: 15px; }
+  .cfg.roster .roster-state { position: absolute; top: 3px; right: 5px; font-size: 11px; }
+  .cfg.roster .cfg-detail { display: block; margin-top: 6px; padding-top: 6px; font-size: 13px; line-height: 18px; height: 46px; overflow-y: auto; }
+  .cfg.roster .cfg-detail b::after { content: ' '; }
+  .cfg.roster .roster-who { margin: 0; line-height: 18px; }
+  .cfg.roster .cfg-keys { margin-top: 4px; line-height: 22px; height: 22px; }
+}
 /* A text row (CLAUDE START): the command on the right, cut short with … ; Enter
    opens it as a field across the row. The lines under it are dim; the
    permissions warning is the danger colour, still small. */
@@ -2906,6 +3011,15 @@ button.hk:hover, button.hk:focus-visible { color: var(--hn-selected); outline: n
 .start-fail-btns .start-fail-yes:hover { background: var(--hn-selected); border-color: var(--hn-selected); color: var(--hn-bg); }
 .start-fail-btns button:focus-visible { outline: 2px solid var(--hn-selected); outline-offset: 1px; }
 
+/* OVER THE LIST, NOT IN IT: a full row of the head. A low window has no room for the sentence: the line and its button on one row. */
+.rail-fixed { flex: 0 0 100%; min-width: 0; }
+@media (max-height: 600px) {
+  .cut-many { display: flex; align-items: center; }
+  .cut-many .start-fail-sum { flex: 1; border-bottom: 0; }
+  .cut-many .start-fail-row { display: none; }
+  .cut-many .start-fail-btns { padding: 4px; }
+}
+
 /* THE FIND ROW: FIND's frame with VIEW ▾ inside it at the right
    end, then FULL | COMPACT on a row of its own. The frame is the grid's own
    ::before across both cells of the first row, so VIEW sits inside it and the
@@ -2922,7 +3036,12 @@ button.hk:hover, button.hk:focus-visible { color: var(--hn-selected); outline: n
 .rail .party-density { grid-area: 2 / 1 / 3 / 3; justify-self: start; }
 .rail .party-density > button { height: 21px; letter-spacing: 1px; padding: 0 8px; }
 .rail .rv-menu { max-height: max(144px, calc(100vh - 302px)); right: 0; left: 0; top: 38px; }
-.party-slot { color: var(--hn-ink-small); font-size: 11px; flex: none; }
+/* THE PANE'S NUMBER, as easy to read as the name beside it: its size, and the gold of YOUR TURN's number.
+   One line at any count, P129 too: the name gives way, never the number. */
+.party-slot { color: var(--hn-selected); font-size: 15px; line-height: 19px; font-weight: 700; flex: none; white-space: nowrap; }
+.pcard.compact .party-slot { font-size: 13px; }
+/* HANDHELD has one ink for both: a wider gap keeps them two words. */
+:root[data-system="gb-01"] .party-slot { margin-right: 4px; }
 .party-activity { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .party-activity button { white-space: nowrap; background: none; color: var(--hn-ink-small); font-size: 13px; cursor: pointer; padding: 3px; border: 0; }
 .party-activity button:hover, .party-activity button:focus-visible { color: var(--hn-text); outline: 1px solid var(--hn-accent); }
@@ -3014,7 +3133,8 @@ button.hk:hover, button.hk:focus-visible { color: var(--hn-selected); outline: n
 .sheet { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
 .sheet-who { min-width: 72px; min-height: 96px; display: grid; place-items: center; }
 .sheet-who .shell-slot { display: grid; place-items: center; width: 64px; height: 64px; border: 2px solid var(--hn-text-dim); color: var(--hn-text-dim); font-size: 24px; }
-.sheet-head { display: flex; align-items: center; gap: 8px; }
+/* The mark and the number stand on the name's first line, however many it takes. */
+.sheet-head { display: flex; align-items: flex-start; gap: 8px; }
 .sheet-name { min-width: 0; font-size: 15px; font-weight: 700; line-height: 19px; overflow-wrap: anywhere; text-wrap: balance; }
 .sheet-label { margin-top: 4px; text-wrap: pretty; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .sheet-rows { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--hn-border); display: grid; gap: 2px; }
@@ -3111,7 +3231,9 @@ button.hk:hover, button.hk:focus-visible { color: var(--hn-selected); outline: n
 }
 /* 5: smaller pictures. The names keep their size and their two lines. */
 .map.tray:is([data-fit="5"], [data-fit="6"], [data-fit="7"]) {
-  & .cart > svg { width: 58px; }
+  & .cart > svg, & .cart-pic { width: 58px; }
+  /* The tag keeps its words, and the caption's width. */
+  & .cart-tag { left: -29px; right: -29px; height: auto; min-height: 18px; line-height: 13px; border-width: 1px; }
   & .cart { gap: 3px; }
   & .cart-wrap.cursor { transform: translateY(-5px); }
   & .shelf { padding-top: 12px; padding-bottom: 6px; row-gap: 10px; }

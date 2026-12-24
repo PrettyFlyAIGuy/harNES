@@ -32,6 +32,7 @@ import type { FeatureHandle, MainFeature, MainHost } from '../../main/host'
 import { log } from '../../main/log'
 import { bindingIsGuess, bindingOf } from '../../main/panes'
 import { awaitsLook, helperStoppedAt } from '../../main/quests'
+import { decidingAll, type Deciding } from '../../main/deciding'
 import { psStartMs, startedThen } from '@core/procStart'
 import { Retry } from '@core/retry'
 import { seeRun, type SeenRun } from '@core/runsCommand'
@@ -43,7 +44,7 @@ import { realFolder } from '../../main/realFolder'
 import { harnesHome, profilesRoot } from '../../main/profiles'
 import {
   COMMAND_KEEP, HIRED_KEY, LAUNCH_AFTER_MS, LAUNCH_BEFORE_MS, LAUNCH_SLOW_MS, RECENT_MS, ROUTE_PROOF, absorbLaunch, addToTally, attribute, bindLegacyToken, cleanTally, dropFromTally, ephemeralEnd, ephemeralExec,
-  ephemeralId, ephemeralTitle, hiredBucket, isTallyId, jobReceipt, hiredStateOf, hiredWorkList, isAmbiguous, isCodexJob, isLaunchBook, jobReading, capacityOf, mayRunScript, newLaunchBook,
+  ephemeralId, ephemeralTitle, hiredBucket, isTallyId, jobReceipt, hiredStateOf, hiredWorkList, isAmbiguous, isCodexJob, isLaunchBook, jobReading, capacityOf, mayAnswer, mayRunScript, newLaunchBook, sentOff,
   paneTotal, quitWarning, recordsToHiredSweeps, samePath, savedHiredRecords, sessionIdsIn, turnOwner, within,
   type Ambiguous, type CodexLaunch, type HiredJob, type HiredSnapshot, type HiredState, type HiredTotal, type HiredView, type JobReading, type LaunchBook, type Owner, type PaneRef, type Proofs,
   type OtherJob, type OtherTurn, type Route, type Tally,
@@ -53,7 +54,7 @@ import {
   type ProcIdentity, type RolloutFacts, type WriterState,
 } from './rollout'
 import {
-  claudeJobAsk, interruptedAt, restedJob, claudeJobEndedAt, claudeJobRow, claudeJobState, claudeJobWorkList, claudeJobWorthListing, paneOfProcess, readBgSession, readClaudeJob, spawnedBy,
+  CLAUDE_JOBS_KEY, claudeJobAsk, interruptedAt, restedJob, claudeJobEndedAt, claudeJobRow, claudeJobState, claudeJobWorkList, claudeJobWorthListing, paneOfProcess, readBgSession, readClaudeJob, spawnedBy,
   type BgSession, type ClaudeJobState, type ProcRow,
 } from './claudeJobs'
 import {
@@ -512,6 +513,10 @@ interface Follow {
   print: string | null
   /** This look could not read it (core/retry). */
   failed?: boolean
+  /** The last try could not read it. */
+  unreadable?: boolean
+  /** There is no such file (any more): nothing left to read in it. */
+  gone?: boolean
   /** Where the first look's tail began: read before the older part, so read again when the older part names a new script. */
   tailFrom: number
 }
@@ -859,8 +864,11 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
 
   host.on?.('pane-ejected', (e) => {
     const { paneId, label } = e
-    const now = deps.now()
+    const now = e.at ?? deps.now()
     const by = e.by ?? 'itself'
+    // NOT REACHED BY THE EJECT: its process is known, and was not among those it signalled. It goes on.
+    const signalled = e.stopped ? new Set(e.stopped) : null
+    const outlives = (r: QuestRecord): boolean => signalled !== null && !!r.process && !signalled.has(r.process.pid)
     const was = lastPanes.get(paneId)
     // Gone already by the last process list: the close did not stop it, and it asks (main/liveness goneBefore).
     const list = deps.lastProcs?.() ?? null
@@ -875,7 +883,8 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
       const strict: PaneRef = was?.strict ?? (guess ? { ...base, sessionId: null, scratchIds: [] } : base)
       gonePanes.set(paneId, { pane: { ...base, transcripts, generation: was?.generation ?? 0, label, guess, strict }, at: now, label, by, scans: 0, during: scanNo, dead })
     }
-    if (by === 'owner') for (const r of [...records.values()]) if (r.paneId === paneId && r.detachedAt === null && goesWithPane(r) && !deadAtClose(r)) write(closedByOwner(r, now, startedAt))
+    if (by === 'owner') for (const r of [...records.values()]) if (r.paneId === paneId && r.detachedAt === null && goesWithPane(r) && !deadAtClose(r) && !outlives(r)) write(closedByOwner(r, now, startedAt))
+    if (signalled) for (const r of records.values()) if (r.paneId === paneId && r.process && signalled.has(r.process.pid)) e.over?.(r.nativeId.startsWith('claude-job:') ? CLAUDE_JOBS_KEY : HIRED_KEY, r.nativeId)
     // What this pane's transcripts prove, before they are let go with it.
     keepReceipts()
     replaceAll(leavePane([...records.values()], paneId, label, now))
@@ -1033,6 +1042,7 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
       }
     }
     const st = await deps.stat(f.file)
+    f.gone = !st
     if (!st) {
       f.complete = false
       return 0
@@ -1061,7 +1071,7 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
       ids.push(id)
     }
     const absorb = (buf: Buffer) => {
-      if (buf.includes('codex') || buf.includes('backgroundTaskId') || buf.includes('scratchpadDirectory') || buf.includes('session id:') || buf.includes('<task-notification>') || mayRunScript(f.book, buf)) {
+      if (buf.includes('codex') || buf.includes('backgroundTaskId') || buf.includes('scratchpadDirectory') || buf.includes('session id:') || buf.includes('<task-notification>') || mayRunScript(f.book, buf) || mayAnswer(f.book, buf)) {
         if (absorbLaunch(f.book, buf.toString('utf8'), f.source, f.base)) f.dirty = true
       }
     }
@@ -1166,6 +1176,18 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
     return { list: out, unlisted }
   }
 
+  /** Bytes taken so far from chats not read to their first line yet: how far the reader is for one that waits for its turn. */
+  let backlogRead = 0
+  /** The chats that say whether this job's agent was told: the one its launch stands in, and its owner's, where it may have been resumed. */
+  const decidingChats = (r: QuestRecord): Follow[] => {
+    const launch = r.extra?.['launch']
+    const by = typeof launch === 'string' ? [...follows.values()].filter((f) => f.book.launches.some((l) => l.toolUseId === launch)) : []
+    const helper = r.parentKey?.startsWith('helper:') ? r.parentKey.slice('helper:'.length) : null
+    const owners = [...follows.values()].filter((f) => (helper ? f.source === `helper:${helper}` : f.source === null && r.sessionId !== null && path.basename(f.file, '.jsonl') === r.sessionId))
+    return [...new Set([...by, ...owners])]
+  }
+  const undecided = (r: QuestRecord): boolean => !isActive(r) && r.extra?.['receipt'] !== 'delivered' && r.extra?.['agent'] !== 'claude'
+
   /**
    * Every pane's launches, by pane (`launches` all of them, `proven` only those
    * from transcripts that are not a guess); and which panes have read their
@@ -1177,7 +1199,27 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
     const proven = new Map<string, CodexLaunch[]>()
     const covered = new Set<string>()
     const wanted = new Set<string>()
-    let budget = deps.limits?.backfill ?? BACKFILL_BYTES
+    const page = deps.limits?.backfill ?? BACKFILL_BYTES
+    let budget = page
+    // A CRUMB OF THE PAGE IS NOT USED: less than one line, and stepFollow reads all that is left of that chat instead.
+    const room = (): number => (budget < page / 8 ? 0 : budget)
+    const step = async (f: Follow): Promise<void> => {
+      const whole = f.complete
+      const read = await stepFollow(f, room(), now).then((n) => { f.unreadable = false; return n }, (err) => {
+        log.once('warn', `hired-follow:${f.file}`, 'hired-follow-failed', { err: String(err) })
+        f.complete = false
+        f.failed = true
+        return 0
+      })
+      budget -= read
+      if (!whole) backlogRead += read
+      if (f.failed) f.unreadable = true
+      if (f.failed) retry.fail(f.file, now)
+      else retry.ok(f.file)
+      f.failed = false
+    }
+    // THE CHATS THAT DECIDE SOMETHING FIRST (main/deciding): the rest of the page is for the others.
+    for (const f of new Set([...records.values()].filter(undecided).flatMap(decidingChats))) if (!f.complete && retry.due(f.file, now)) await step(f)
     for (const p of panes) {
       const list: CodexLaunch[] = []
       const sure: CodexLaunch[] = []
@@ -1187,18 +1229,7 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
         wanted.add(s.file)
         const f = followFor(s.file, s.source, s.base)
         // One transcript that cannot be read is its own trouble: it is asked again, after a pause that grows.
-        if (retry.due(s.file, now)) {
-          const read = await stepFollow(f, Math.max(0, budget), now).catch((err) => {
-            log.once('warn', `hired-follow:${s.file}`, 'hired-follow-failed', { err: String(err) })
-            f.complete = false
-            f.failed = true
-            return 0
-          })
-          budget -= read
-          if (f.failed) retry.fail(s.file, now)
-          else retry.ok(s.file)
-          f.failed = false
-        }
+        if (retry.due(s.file, now)) await step(f)
         if (!f.complete) all = false
         list.push(...f.book.launches)
         if (!s.guess) sure.push(...f.book.launches)
@@ -1705,7 +1736,7 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
       }
       // The walk that ties it, again on every look while it lives (evidence for an outside check).
       if (route === 'process' && c.live && table) c.chain = processChain(c.live.pid, table, panePids)
-      // STARTED SINCE HARNES LAST RAN, by a pane nobody knows any more: listed under PANE CLOSED, not left out.
+      // STARTED SINCE HARNES LAST RAN, by a pane nobody knows any more: listed under CLOSED PANES, not left out.
       const orphan = !paneId && !prev && c.state.linkPane !== null && (c.state.createdAt ?? 0) >= (lastRan ?? startedAt) - LAST_RUN_SLACK_MS
       if (orphan) {
         paneId = c.state.linkPane
@@ -2542,9 +2573,12 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
    */
   let deliveredIdx = new Map<string, number>()
   let answeredIdx = new Map<string, number>()
+  /** The launches whose result may say only that Codex was started (core sentOff). */
+  let sentOffIds = new Set<string>()
   const indexReceipts = () => {
     deliveredIdx = new Map()
     answeredIdx = new Map()
+    sentOffIds = new Set()
     launchesOf = new Map()
     for (const f of follows.values()) {
       for (const [task, at] of Object.entries(f.book.delivered ?? {})) {
@@ -2553,6 +2587,7 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
       }
       for (const l of f.book.launches) {
         if (typeof l.answeredAt === 'number') answeredIdx.set(l.toolUseId, l.answeredAt)
+        if (sentOff(l)) sentOffIds.add(l.toolUseId)
         for (const id of new Set([...(l.sessions ?? []), ...(l.resumes ?? [])])) launchesOf.set(id, [...(launchesOf.get(id) ?? []), l])
       }
     }
@@ -2567,8 +2602,8 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
     if (r.extra?.['agent'] === 'claude') return { state: 'unconfirmed', at: null }
     // THE HELPER THAT RAN IT WAS STOPPED BY ITS LEAD, and it with it: its launcher's side did it, and knows.
     const pane = r.paneId ? host.panes.get(r.paneId) : undefined
-    const by = r.parentKey?.startsWith('helper:') && r.sessionId ? helperStoppedAt(r.sessionId, r.parentKey.slice('helper:'.length), pane ? (pane.configDir ?? null) : undefined) : null
     const over = r.endedAt ?? (typeof r.extra?.['aliveAt'] === 'number' ? r.extra['aliveAt'] : null)
+    const by = r.parentKey?.startsWith('helper:') && r.sessionId ? helperStoppedAt(r.sessionId, r.parentKey.slice('helper:'.length), pane ? (pane.configDir ?? null) : undefined, over) : null
     if (by !== null && over !== null && r.state !== 'done' && r.state !== 'failed' && (r.startedAt ?? 0) <= by && over >= by - 1_000 && over <= by + 15_000) return { state: 'delivered', at: by }
     const mine = launchesOf.get(r.nativeId) ?? []
     const alive = r.extra?.['aliveAt']
@@ -2582,7 +2617,10 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
         tasks: mine.map((l) => l.task).filter((t): t is string => t !== null), launches: mine.map((l) => l.toolUseId),
       },
       (task) => deliveredIdx.get(task) ?? null,
-      (launch) => answeredIdx.get(launch) ?? null,
+      (launch) => {
+        const back = answeredIdx.get(launch) ?? null
+        return back !== null && sentOffIds.has(launch) && (isUnknown(r) || r.endedAt === null || back < r.endedAt) ? null : back
+      },
     )
   }
   /** Every receipt proved so far, onto its record, while the transcripts that prove it are still followed. */
@@ -2601,7 +2639,7 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
 
   const rowOf = (r: QuestRecord, bucket: string): HiredJob | null => {
     const orphan = ORPHAN_IDS.includes(bucket)
-    const owner = orphan ? { state: bucket === ORPHAN_DETACHED ? ('detached' as const) : ('unknown' as const), label: r.ownerLabel } : null
+    const owner = orphan ? { state: bucket === ORPHAN_DETACHED ? ('detached' as const) : ('unknown' as const), label: r.ownerLabel, ...(bucket === ORPHAN_DETACHED ? { at: r.detachedAt, aliveAt: typeof r.extra?.['aliveAt'] === 'number' ? (r.extra['aliveAt'] as number) : null } : {}) } : null
     const base = {
       key: questKey(r),
       paneId: bucket,
@@ -3084,6 +3122,21 @@ export function startHired(host: MainHost, deps: HiredDeps): HiredHandle {
     },
     // Its first full read of this pane's Codex history is still going.
     reading: (paneId) => !demo && !readPanes.has(paneId),
+    deciding: (id) => {
+      const r = demo ? undefined : [...records.values()].find((x) => x.nativeId === id)
+      // Of a Claude job nothing says that its agent was told: there is nothing to wait for.
+      if (!r || r.extra?.['agent'] === 'claude' || r.extra?.['receipt'] === 'delivered') return null
+      const waiting: Deciding = { state: 'reading', at: `before it ${backlogRead}` }
+      const lead = r.parentKey?.startsWith('helper:') ? r.sessionId : null
+      if (!firstScanDone) return { files: waiting, lead }
+      return {
+        files: decidingAll(decidingChats(r).map((f): Deciding | null => {
+          const at = `${f.through} ${f.gap?.at ?? ''}`
+          return f.unreadable ? { state: 'blocked', at } : f.complete || f.gone ? null : f.started ? { state: 'reading', at } : waiting
+        })),
+        lead,
+      }
+    },
     progress: () => progress,
     // The pane's jobs as mercWork counts them: the same list its window camp draws. DETACHED and OWNER UNKNOWN too: they ask for the owner by the same rule (main/askBook).
     workLists: (paneId) => {

@@ -596,7 +596,7 @@ describe('restore across a quit', () => {
     const h = harness({ now: T + 60_000, transcript: lines, writers: ['brest0001'], emit: listeners })
     await h.tick()
     listeners.get('pane-ejected')!({ paneId: 'a', label: 'P3 SITE' })
-    expect(h.all()[ORPHAN_DETACHED]).toEqual([expect.objectContaining({ id: 'brest0001', detached: { label: 'P3 SITE' } })])
+    expect(h.all()[ORPHAN_DETACHED]).toEqual([expect.objectContaining({ id: 'brest0001', detached: expect.objectContaining({ label: 'P3 SITE', at: expect.any(Number) }) })])
     const persisted = h.f.persist!() as { records: QuestRecord[] }
     expect(persisted.records[0]).toMatchObject({ detachedAt: expect.any(Number), ownerLabel: 'P3 SITE' })
   })
@@ -729,7 +729,7 @@ describe('round 10: a closed pane\'s DETACHED rows are what its records prove, n
     await h.tick()
     close(h, listeners)
     await run(h)
-    expect(h.all()[ORPHAN_DETACHED]).toEqual([expect.objectContaining({ id: 'bgm9fexg8', state: 'running', detached: { label: 'P9 BUILD' } })])
+    expect(h.all()[ORPHAN_DETACHED]).toEqual([expect.objectContaining({ id: 'bgm9fexg8', state: 'running', detached: expect.objectContaining({ label: 'P9 BUILD', at: expect.any(Number) }) })])
     h.writers.clear()
     for (let i = 0; i < 6; i++) { h.later(6 * 60_000); await h.tick() }
     expect(h.all()[ORPHAN_DETACHED]).toEqual([expect.objectContaining({ id: 'bgm9fexg8', state: 'lost-contact' })])
@@ -787,7 +787,7 @@ describe('round 11: a session whose read was not whole at a quit is read again, 
     const h3 = world({ restore: board2 })
     h3.panes.delete('a')
     await run(h3)
-    expect(h3.all()[ORPHAN_DETACHED]).toEqual([expect.objectContaining({ id: 'bzy0xsq8g', state: 'outcome-unknown', detached: { label: 'P7 QUEUE' } })])
+    expect(h3.all()[ORPHAN_DETACHED]).toEqual([expect.objectContaining({ id: 'bzy0xsq8g', state: 'outcome-unknown', detached: expect.objectContaining({ label: 'P7 QUEUE', at: expect.any(Number) }) })])
   })
 
   it('a pane still open mid-read at the quit, its pane not restored: read on as a closed pane\'s', async () => {
@@ -827,7 +827,7 @@ describe('round 12: no session of a closed pane is lost, and a guessed one is ne
     const h = harness({ now: T + 2 * H, transcript: [...long, ...launch], pageBytes: 16 * 1024, outputs, emit: listeners })
     close(h, listeners, [{ transcript: TRANSCRIPT, profile: null, owner: 'proved' }])
     await run(h)
-    expect(h.all()[ORPHAN_DETACHED]).toEqual([expect.objectContaining({ id: 'bzy0xsq8g', state: 'outcome-unknown', detached: { label: 'P7 QUEUE' } })])
+    expect(h.all()[ORPHAN_DETACHED]).toEqual([expect.objectContaining({ id: 'bzy0xsq8g', state: 'outcome-unknown', detached: expect.objectContaining({ label: 'P7 QUEUE', at: expect.any(Number) }) })])
     // Saved at a quit and read again on the next launch.
     const board = JSON.parse(JSON.stringify(h.f.persist!()))
     const h2 = harness({ now: T + 3 * H, transcript: [...long, ...launch], pageBytes: 16 * 1024, outputs, restore: board })

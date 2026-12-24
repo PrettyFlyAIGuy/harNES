@@ -21,8 +21,10 @@ import {
   NO_VIEW, type PartyTarget, applySnapshot, arrangeView, bucketCounts, clearFilters, filterCount, keepHeld, moveBlocked, takeSnapshot,
   railValue, toggleActive, toggleChoice, toggleRow, unusedCount, viewActive, type RailView,
 } from '@core/railView'
+import { CUT_OFF_SAY, cutOffWords } from '@core/cutOff'
 import { helpersLine, panesWord, withoutPulled, type NeedsEntry, type NeedsWhy, type PartyDensity } from '@core/partyList'
 import { NOBODYS } from '@core/questView'
+import { isClosedId, type ClosedPane } from '@core/closedPanes'
 import { plainWord } from '@core/questPlain'
 import { choiceLabel, ViewMenu } from './ViewMenu'
 import { LaterBadge, LaterHead } from './Later'
@@ -768,26 +770,53 @@ export function BangMark() {
   )
 }
 
-/** NEEDS YOU's entry for the quests of closed and unknown panes (core/questView yourTurn): its id is NOBODYS, no pane's. */
-export type ClosedPanes = { id: string; slot: null; title: string }
+/** NEEDS YOU's entry for a pane that is gone (core/closedPanes), or for what fits no pane (NOBODYS): its id is no pane's. */
+export type ClosedPanes = { id: string; slot: null; title: string; when?: string; about?: string | null; look?: ClosedPane['look'] }
+const noPane = (id: string): boolean => id === NOBODYS || isClosedId(id)
 
 /**
- * CLOSED PANES: one card for every quest whose pane is closed or unknown and
- * that needs you, so the cards here are what the NEEDS YOU number and YOUR TURN
+ * A PANE THAT IS GONE and left something that went on: its name, when it was
+ * closed, what it was about. One card each, and one, UNKNOWN PANE, for what
+ * harNES can match to none, so the cards here are what NEEDS YOU and YOUR TURN
  * count. The terminal card's look and nothing of a pane's: no status word (no
  * terminal is there to be idle), star, drag or slot. Pressing it opens the
  * quest log on those rows, as NEXT does.
  */
-function ClosedPanesCard({ title, quests, compact, away = false, open = false, onLater, onOpen }: { title: string; quests: number; compact: boolean; away?: boolean; open?: boolean; onLater?: () => void; onOpen?: () => void }) {
+function ClosedPanesCard({ title, when, about, look = null, quests, atWork = 0, compact, settings, away = false, open = false, onLater, onDismiss, onOpen }: {
+  title: string
+  when?: string | undefined
+  about?: string | null | undefined
+  look?: ClosedPane['look'] | undefined
+  quests: number
+  /** Nothing needs you yet: so many still run. */
+  atWork?: number
+  compact: boolean
+  settings: Settings
+  away?: boolean
+  open?: boolean
+  onLater?: () => void
+  /** Everything of it that has ended leaves the log. */
+  onDismiss?: () => void
+  onOpen?: () => void
+}) {
+  const arch = look ? displayArchetype(look, { mode: settings.classMode, roster: settings.roster, families: settings.familyRoster }) : null
   return (
     <div className="seat" data-closed-panes={open ? 'open' : ''}>
       {onLater ? <CardCorner><LaterBadge onLater={onLater} /></CardCorner> : null}
-      <button type="button" className={`pcard shellcard ${open ? 'active' : 'idle'} ${away ? 'in-later' : 'in-needs'}${compact ? ' compact' : ''}`} onClick={() => onOpen?.()}
-        title={[helpersLine(quests), 'the panes they ran in are closed or unknown', 'open them in the quest log'].join('\n')}>
-        <span className="pcard-top"><span className="pcard-title">{title}</span></span>
+      {onDismiss ? <CardCorner><button type="button" className="pcard-later silk" onClick={(e) => { e.stopPropagation(); onDismiss() }} title="Take everything of it that has ended out of the quest log. The records are kept.">DISMISS</button></CardCorner> : null}
+      <button type="button" className={`pcard shellcard ${open ? 'active' : 'idle'} ${away ? 'in-later' : quests > 0 ? 'in-needs' : ''}${compact ? ' compact' : ''}`} onClick={() => onOpen?.()}
+        title={[quests > 0 ? helpersLine(quests) : atWork > 0 ? `${atWork} still running` : 'Still reading this chat.', about, when ? 'this pane is no longer on the board' : "harNES can't tell which pane started this", 'open it in the quest log'].filter(Boolean).join('\n')}>
+        <span className="pcard-top">{look ? <HarnessMark agentId={look.agentId} /> : null}<span className="pcard-title">{title}</span></span>
         <span className="pcard-body">
-          <span className="sprite-cell shell-cell" aria-hidden="true"><span className="shell-slot">&gt;_</span></span>
-          <span className="pcard-meta"><span className="pcard-peek pcard-why silk"><BangMark />{helpersLine(quests)}</span></span>
+          {look && arch
+            ? <span className="sprite-cell gone-cell" aria-hidden="true"><Sprite model={look.model} seed={look.id} archetype={arch} height={32} animations={false} pose="idle" /></span>
+            : <span className="sprite-cell shell-cell" aria-hidden="true"><span className="shell-slot">&gt;_</span></span>}
+          <span className="pcard-gone">
+            {quests > 0 ? <span className="pcard-peek pcard-why silk"><BangMark />{helpersLine(quests)}</span>
+              : atWork === 0 ? <span className="pcard-peek silk">STILL READING THIS CHAT</span>
+              : <span className="pcard-peek silk pcard-running"><span className="run-sq" aria-hidden="true" />{atWork} STILL RUNNING</span>}
+            {when ? <span className="pcard-peek silk">{when}</span> : null}
+          </span>
         </span>
       </button>
     </div>
@@ -956,7 +985,7 @@ const SessionCard = memo(function SessionCard({
   const foot = cardFoot(s, topic ?? null)
   // COMPACT (Settings partyDensity): three lines,
   // no model chip, CTX bar or helper band. NEEDS YOU too: one card size in one
-  // list (the owner, 2026-12-21: two sizes read as inconsistent).
+  // list (two sizes read as inconsistent).
   const compact = settings.partyDensity === 'compact'
   const classOpts = { mode: settings.classMode, roster: settings.roster, families: settings.familyRoster }
         const focused = s.id === activeId
@@ -991,6 +1020,8 @@ const SessionCard = memo(function SessionCard({
         const showMercs = counts.out > 0 && (compact || !bandOpen)
         // HERE FOR ITS HELPERS, ITS AGENT NOT BUSY: the last line says so, in red, in place of the peek.
         const helperFoot = needs?.why === 'helpers' && shown.status !== 'working' ? helpersLine(needs.helpers) : null
+        // CUT OFF WHEN harNES CLOSED, until its agent works again: in red while nobody has had it open.
+        const cutFoot = s.cutOff && !helperFoot ? cutOffWords(s.cutOff.at, Date.now()) : null
         // HELPERS THAT NEED YOU, in the cards' own "!": the rows under the quest
         // log's NEEDS YOU (core/subagents mercTally `attention`, core/questView). Said
         // once: not on the status row when the red last line already says it.
@@ -1104,7 +1135,7 @@ const SessionCard = memo(function SessionCard({
                   {!compact && <CtxBar ctx={s.context} fresh={!s.model} />}
 
                   {/* WHAT IT IS DOING, or WHAT IT IS ABOUT, the row's whole width: no card
-                      says how long ago (the owner, 2026-12-21).
+                      says how long ago.
                       ALWAYS A ROW, even an empty one, so the readouts never
                       shift when a pane goes quiet. */}
                   <span className="pcard-foot">
@@ -1112,6 +1143,8 @@ const SessionCard = memo(function SessionCard({
                     <span className="pcard-peek pcard-alert">{alert}</span>
                   ) : helperFoot ? (
                     <span className="pcard-peek pcard-why silk"><BangMark />{helperFoot}</span>
+                  ) : cutFoot ? (
+                    <span className={`pcard-peek silk${needs?.why === 'cut' ? ' pcard-why' : ''}`} title={CUT_OFF_SAY}>{needs?.why === 'cut' ? <BangMark /> : null}{cutFoot}</span>
                   ) : foot.kind === 'live' ? (
                     <span className="pcard-peek" title={foot.text}>{foot.text}</span>
                   ) : foot.kind === 'about' ? (
@@ -1166,22 +1199,16 @@ const SessionCard = memo(function SessionCard({
                   </button>
                 )}
                 {extraBand}
-                {/* THE FINISHED ONES, AS ONE LINE, and the line opens the quest
-                    log on them. The party never lists them: thirty-three rows
-                    on one real pane, a hundred and thirty on another, is the
-                    quest log's job, and that column scrolls on its own. It
+                {/* THE FINISHED ONES, AS ONE LINE: a fact, nothing to press. The
+                    quest log lists what is at work and what needs you, not these,
+                    so a line that opened it on them opened nothing. It
                     counts what the quest panel's DONE counts, Codex jobs
                     included; the tokens are only the kinds that report them. */}
                 {band.open && counts.done > 0 && (
-                  <button
-                    type="button"
-                    className="band-more band-done"
-                    onClick={() => onShowQuest(s.id, null)}
-                    title={doneLineTitle(counts)}
-                  >
+                  <span className="band-more band-done" title={doneLineTitle(counts)}>
                     {counts.done} done
-                    {counts.doneTokens > 0 ? `${GAP}${formatTokens(counts.doneTokens)}` : ''} ▸
-                  </button>
+                    {counts.doneTokens > 0 ? `${GAP}${formatTokens(counts.doneTokens)}` : ''}
+                  </span>
                 )}
                 {expandedBand && band.rows.length > settings.mercBandCap && (
                   <button type="button" className="band-more" onClick={() => toggleBand(s.id)}>
@@ -1195,6 +1222,7 @@ const SessionCard = memo(function SessionCard({
 }, sameCard)
 
 const NONE_AWAY: readonly string[] = []
+const NOTHING_RUNS_ON: ReadonlyArray<{ pane: ClosedPanes; atWork: number; reading?: number }> = []
 
 export function PartyRail({
   sessions,
@@ -1224,6 +1252,7 @@ export function PartyRail({
   searchTerm,
   sections,
   banner,
+  fixed = null,
   cardAction,
   onDropInto,
   railHead,
@@ -1234,10 +1263,13 @@ export function PartyRail({
   featureStamp,
   findRef,
   viewRef,
+  onNarrowed,
   initialView,
   needs,
   onClosedPanes,
-  closedOpen = false,
+  closedOpen = null,
+  runOn = NOTHING_RUNS_ON,
+  onDismissClosed,
   away = NONE_AWAY,
   closedAway,
   onLater,
@@ -1276,6 +1308,8 @@ export function PartyRail({
   sections?: RailSectionUi[]
   /** What a feature puts under the head. */
   banner?: React.ReactNode
+  /** Over the list, where it never scrolls away: at a start the list goes to the open pane's card at once. */
+  fixed?: React.ReactNode
   /** A control a feature adds to a card. */
   cardAction?: (paneId: string) => React.ReactNode
   /** Cards were dragged into a section, or out of them all. */
@@ -1317,6 +1351,8 @@ export function PartyRail({
   findRef?: RefObject<HTMLInputElement>
   /** What App's chords need from the rail's view: the order ⌘[ ⌘] walk, and whether ⌘↑ ⌘↓ may move a card. */
   viewRef?: MutableRefObject<RailViewBridge | null>
+  /** Is FIND or a filter leaving cards out? Only then has PARTY in the top bar anything to show. */
+  onNarrowed?: (narrowed: boolean) => void
   /** The view to start in, and the menu drawn open: for a test of the markup. */
   initialView?: RailView & { menuOpen?: boolean }
   /**
@@ -1325,10 +1361,14 @@ export function PartyRail({
    * ones FIND and VIEW let through; each is drawn there and not in its place.
    */
   needs?: readonly NeedsEntry<Session | ClosedPanes>[]
-  /** Open the quest log on the quests of closed and unknown panes: the CLOSED PANES card's click. */
-  onClosedPanes?: () => void
-  /** The quest log is on those quests (NEXT, or a click): their card is the one you are on. */
-  closedOpen?: boolean
+  /** Open the quest log on this gone pane's quests, or on UNKNOWN PANE's: their card's click. */
+  onClosedPanes?: (id: string) => void
+  /** The one the quest log is on (NEXT, or a click): its card is the one you are on. */
+  closedOpen?: string | null
+  /** Closed panes with work still running and nothing for you yet: at the party's foot, so none runs unseen. */
+  runOn?: ReadonlyArray<{ pane: ClosedPanes; atWork: number; reading?: number }>
+  /** DISMISS on a closed pane's card. */
+  onDismissClosed?: (id: string) => void
   /** LATER (core/later): what is put away, by pane id, and CLOSED PANES' own entry when it is. */
   away?: readonly string[]
   closedAway?: NeedsEntry<ClosedPanes> | null
@@ -1581,9 +1621,9 @@ export function PartyRail({
   const shownIds = new Set(shown.map((m) => m.id))
   const byId = new Map(ordered.map((m) => [m.id, m]))
   const needsBefore = useRef<readonly NeedsEntry<Session>[]>([])
-  // CLOSED PANES is no pane: FIND finds it by its name, and any other filter, being about panes, leaves it out.
-  const closedShown = (title: string) => filterCount(view) === 0 && find.olderThanMs === null && (!find.words || (!slot && railMatches(find.words, [title, 'PANE CLOSED', 'UNKNOWN PANE'])))
-  const needsNow = (needs ?? []).filter((e) => (e.pane.id === NOBODYS ? closedShown(e.pane.title) : shownIds.has(e.pane.id))) as NeedsEntry<Session>[]
+  // A closed pane is no pane any more: FIND finds it by its name, and any other filter, being about panes, leaves it out.
+  const closedShown = (title: string) => filterCount(view) === 0 && find.olderThanMs === null && (!find.words || (!slot && railMatches(find.words, [title, 'CLOSED PANE'])))
+  const needsNow = (needs ?? []).filter((e) => (noPane(e.pane.id) ? closedShown(e.pane.title) : shownIds.has(e.pane.id))) as NeedsEntry<Session>[]
   const kept = held.size
     ? needsBefore.current.filter((e) => held.has(e.pane.id) && !needsNow.some((n) => n.pane.id === e.pane.id) && byId.has(e.pane.id))
       .map((e) => ({ ...e, pane: byId.get(e.pane.id) as Session }))
@@ -1603,6 +1643,11 @@ export function PartyRail({
   const unused = unusedCount(members, ageOf, now, unusedMs)
   // FILTERED, the count and × show; a list that may hide cards always says how many.
   const counting = query !== '' || filterCount(view) > 0
+  useEffect(() => {
+    onNarrowed?.(counting)
+    return () => onNarrowed?.(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counting])
   // A SEARCH, A REVIEW OR A VIEW IS A FLAT LIST: it has to find what is in a
   // closed section, and a sort or oldest-first would scatter the headers.
   const flat = query !== '' || viewOn
@@ -1762,9 +1807,10 @@ export function PartyRail({
     return <>{needs && onLater ? <LaterBadge onLater={() => onLater([id])} /> : null}{cardAction?.(id)}</>
   }
   function drawNeed(e: NeedsEntry<Session>): ReactNode {
-    if (e.pane.id === NOBODYS) {
-      return <ClosedPanesCard key={NOBODYS} title={e.pane.title} quests={e.helpers} compact={density === 'compact'} open={closedOpen}
-        {...(onLater ? { onLater: () => onLater([NOBODYS]) } : {})} onOpen={onClosedPanes} />
+    if (noPane(e.pane.id)) {
+      const p = e.pane as unknown as ClosedPanes
+      return <ClosedPanesCard key={p.id} title={p.title} when={p.when} about={p.about} look={p.look} settings={settings} quests={e.helpers} compact={density === 'compact'} open={closedOpen === p.id}
+        {...(p.id !== NOBODYS ? (onDismissClosed ? { onDismiss: () => onDismissClosed(p.id) } : {}) : onLater ? { onLater: () => onLater([NOBODYS]) } : {})} onOpen={() => onClosedPanes?.(p.id)} />
     }
     const t = (terminals ?? []).find((x) => x.id === e.pane.id)
     return t ? drawTerminal(t, e) : drawCard(e.pane, e)
@@ -1842,7 +1888,7 @@ export function PartyRail({
   const looseCount = sectionBlocks(drawnAll).find((b) => b.kind === 'rest')?.items.reduce((n, g) => n + seatCount(g), 0) ?? 0
   /** The cards as drawn, top to bottom: what a ⇧-click selects a range across. NEEDS YOU first. */
   const visibleOrder = [
-    ...needsShown.map((e) => e.pane.id).filter((id) => id !== NOBODYS),
+    ...needsShown.map((e) => e.pane.id).filter((id) => !noPane(id)),
     ...drawn.flatMap((g) => (g.kind === 'agents' ? g.items.map((m) => m.id) : g.kind === 'shell' ? [g.pane.id] : [])),
     ...(laterOpen ? laterCards.map((m) => m.id) : []),
   ]
@@ -1856,8 +1902,22 @@ export function PartyRail({
    * scrolled away, CLOSED PANES' among them. A card you clicked is not moved.
    */
   const byHand = useRef<string | null>(null)
+  /** The card the last click was on. */
+  const byLast = useRef<string | null>(null)
   const wasOn = useRef<string | null | undefined>(undefined)
-  const on = closedOpen ? NOBODYS : activeId
+  const on = closedOpen ?? activeId
+  /**
+   * THE CARD YOU CLICKED STAYS UNDER THE POINTER: the list of mercs under the pane you
+   * left closes above it, and a second click (it labels a pane) would land on its neighbour.
+   */
+  const clickedAt = useRef<{ id: string; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const was = clickedAt.current
+    clickedAt.current = null
+    const list = railRef.current
+    const card = was && was.id === on ? list?.querySelector(`[data-pane="${CSS.escape(was.id)}"]`) : null
+    if (list && card) list.scrollTop += card.getBoundingClientRect().top - was!.top
+  }, [on])
   useEffect(() => {
     const first = wasOn.current === undefined
     const moved = wasOn.current !== on
@@ -1865,7 +1925,10 @@ export function PartyRail({
     const clicked = byHand.current === on
     if (moved) byHand.current = null
     if (first || !moved || clicked || on === null) return
-    railRef.current?.querySelector(on === NOBODYS ? '[data-closed-panes="open"]' : `[data-pane="${CSS.escape(on)}"]`)?.scrollIntoView({ block: 'nearest' })
+    const seat = railRef.current?.querySelector(noPane(on) ? '[data-closed-panes="open"]' : `[data-pane="${CSS.escape(on)}"]`)
+    seat?.scrollIntoView({ block: 'nearest' })
+    // The card itself above all, where its mercs make it taller than the list.
+    seat?.querySelector('.pcard')?.scrollIntoView({ block: 'nearest' })
   }, [on])
   const laterRef = useRef((_id: string) => {})
   laterRef.current = (id) => { if (putAway.has(id)) onBack?.([id], true) }
@@ -1878,12 +1941,17 @@ export function PartyRail({
   const stageRef = useRef({ activeId, onStageAlready })
   stageRef.current = { activeId, onStageAlready }
   const clickCard = useRef((id: string, e?: React.MouseEvent) => {
+    // The second half of a double click belongs to the card the first one hit.
+    if ((e?.detail ?? 0) > 1 && byLast.current !== null && byLast.current !== id) return
+    byLast.current = id
     const sel = selectionRef.current
     const back = id === stageRef.current.activeId && !!e && givesPaneKeys(e, document)
     const mods = { toggle: Boolean(e && (e.metaKey || e.ctrlKey)), range: Boolean(e?.shiftKey) }
     if (sel?.click(id, mods, visibleRef.current)) return
     // Under the pointer already: the list stays where it is.
     byHand.current = id
+    const card = railRef.current?.querySelector(`[data-pane="${CSS.escape(id)}"]`)
+    clickedAt.current = card ? { id, top: card.getBoundingClientRect().top } : null
     // Opened from LATER: the owner wants it now.
     laterRef.current(id)
     onSelectRef.current(id)
@@ -1999,6 +2067,7 @@ export function PartyRail({
             </span>
           </div>
         )}
+        {fixed ? <div className="rail-fixed">{fixed}</div> : null}
       </div>
 
       {/* THE LIST SCROLLS ON ITS OWN, between a head and a dock that never
@@ -2115,6 +2184,11 @@ export function PartyRail({
             </Fragment>
           ),
         )}
+        {/* CLOSED PANES WITH WORK STILL RUNNING, under the party: nothing for you yet. */}
+        {runOn.filter((g) => closedShown(g.pane.title)).map((g) => (
+          <ClosedPanesCard key={g.pane.id} title={g.pane.title} when={g.pane.when} about={g.pane.about} look={g.pane.look} settings={settings} quests={0} atWork={g.atWork} compact={density === 'compact'}
+            open={closedOpen === g.pane.id} onOpen={() => onClosedPanes?.(g.pane.id)} />
+        ))}
         {/* LATER, after the last card: what you put away until tomorrow. Its line never scrolls out of sight
             (sticky, both ways): it stands on the dock until the list is scrolled down to it. No line when empty. */}
         {laterCount > 0 ? (
@@ -2123,8 +2197,8 @@ export function PartyRail({
               onAllBack={() => onBack?.([...laterCards.map((m) => m.id), ...(closedLater ? [NOBODYS] : [])], false)} />
             {laterOpen ? laterCards.map((m) => (m.kind === 'shell' ? drawTerminal(m, null, true) : drawCard(m, null, false, true))) : null}
             {laterOpen && closedLater ? (
-              <ClosedPanesCard title={closedLater.pane.title} quests={closedLater.helpers} compact away
-                onOpen={() => { onBack?.([NOBODYS], true); onClosedPanes?.() }} />
+              <ClosedPanesCard title={closedLater.pane.title} settings={settings} quests={closedLater.helpers} compact away
+                onOpen={() => { onBack?.([NOBODYS], true); onClosedPanes?.(NOBODYS) }} />
             ) : null}
           </>
         ) : null}

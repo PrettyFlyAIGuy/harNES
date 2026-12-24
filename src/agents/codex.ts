@@ -246,6 +246,7 @@ export function createRolloutReader(): RecordReader {
   let stopReason: string | null = null
   let lastTurnId: string | null = null
   let access: AccessReading | null = null
+  let accessAt: number | null = null
 
   const feed = (line: string): void => {
     if (!READING_RECORD.test(line) && !activity.matches(line)) return
@@ -278,7 +279,11 @@ export function createRolloutReader(): RecordReader {
       // THE PERMISSION MODE this turn ran under, as Codex itself recorded it.
       // See core/startFlags: harNES reports it, it does not keep a flag list.
       const a = codexAccess(p)
-      if (a) access = a
+      if (a) {
+        access = a
+        const at = typeof d.timestamp === 'string' ? Date.parse(d.timestamp) : NaN
+        accessAt = Number.isFinite(at) ? at : null
+      }
       const m = p['model']
       if (typeof m === 'string' && m) model = m
       // The effort travels with it, restated per turn for the same reason.
@@ -344,6 +349,7 @@ export function createRolloutReader(): RecordReader {
       stopReason,
       lastTurnId,
       access,
+      ...(accessAt ? { accessAt } : {}),
     }
   }
 

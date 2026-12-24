@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { checkLines, observedNow } from '@core/startFlags'
 import { createStartProbe, NONSENSE_FLAG, type RunResult } from '../src/main/startProbe'
 
 const fx = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', 'startFlags', name), 'utf8')
@@ -81,6 +82,31 @@ describe('a line the agent accepts', () => {
     expect(c.error).toBeNull()
     expect(c.notes).toEqual(['--dangerously-skip-permision is not listed in claude --help, and claude does not check. Did you mean --dangerously-skip-permissions?'])
     expect((await probe().p.check('claude', 'claude --dangerously-skip-permissions')).notes).toEqual([])
+  })
+  it('a program that is not there: harNES starts codex, so the line gets no tick; what is wrong with its flags is still said', async () => {
+    const { p } = probe()
+    const c = await p.check('codex', '/nowhere/codex --yolo')
+    expect(c).toMatchObject({ found: false, probed: true, error: null })
+    expect(checkLines(c, '/nowhere/codex --yolo', 'Codex')).toEqual([])
+    expect((await p.check('codex', '/nowhere/codex')).found).toBe(false)
+    expect((await p.check('codex', '/nowhere/codex --yollo')).error).toMatch(/yollo/)
+    const there = `${path.join(dir, 'codex')} --yolo`
+    expect(checkLines(await p.check('codex', there), there, 'Codex')[0]!.text).toMatch(/^\u2713 Codex accepts/)
+  })
+  it('the same for Claude', async () => {
+    const { p } = probe()
+    const line = '/nowhere/claude --verbose'
+    const c = await p.check('claude', line)
+    expect(c).toMatchObject({ found: false, probed: true, error: null })
+    expect(checkLines(c, line, 'Claude').filter((l) => l.text.startsWith('\u2713'))).toEqual([])
+    const there = `${path.join(dir, 'claude')} --verbose`
+    expect(checkLines(await p.check('claude', there), there, 'Claude')[0]!.text).toMatch(/^\u2713 Claude accepts/)
+  })
+  it('and what panes on it ran with is said without the tick', () => {
+    const list = [{ slot: 1, agentLabel: 'CODEX', launchedAt: 1, line: '/nowhere/codex --yolo', access: { approval: 'never', sandbox: 'danger-full-access' } }]
+    const say = (found: boolean) => observedNow(list, '/nowhere/codex --yolo', 'Codex', { missing: false, check: null, found })!
+    expect(say(true).text).toMatch(/^\u2713 Working: new Codex panes /)
+    expect(say(false)).toEqual({ ...say(true), text: say(true).text.replace('\u2713 Working: new', 'New') })
   })
   it('no flags of yours, or a line harNES will not use: nothing is run', async () => {
     const { p, calls } = probe()

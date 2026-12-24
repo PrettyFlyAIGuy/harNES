@@ -111,7 +111,7 @@ export interface Mercenary {
    * `after`: no end time on record, only its last activity, which
    * it ended after (`at` is then null).
    */
-  outcome?: { state: 'idle' | 'waiting' | 'failed' | 'killed' | 'stopped' | 'turn-limit' | 'ended-unknown'; at: number | null; after?: number | null } | null
+  outcome?: { state: 'idle' | 'waiting' | 'failed' | 'killed' | 'stopped' | 'turn-limit' | 'ended-unknown'; at: number | null; after?: number | null; /** Its owner's EJECT stopped it. */ closed?: true } | null
   /**
    * harNES cannot prove how it ended (core/quests). Rides on state `left`.
    * LOST CONTACT: it was seen at work and can no longer be read; NEEDS
@@ -124,7 +124,19 @@ export interface Mercenary {
    * one could and none is proved (OWNER UNKNOWN). `label` is the pane it was
    * in, or could be in. Listed in the board's own window, not under a pane.
    */
-  owner?: { state: 'detached' | 'unknown'; label: string | null } | null
+  owner?: {
+    state: 'detached' | 'unknown'
+    label: string | null
+    /** When its pane left the board, and the last proof that it was at work: whether it went on after that (core/closedPanes). */
+    at?: number | null
+    aliveAt?: number | null
+    /** Its owner closed that pane then (EJECT). Absent: the pane went some other way. */
+    closedAt?: number
+    /** Over by then, or stopped by it: filed with the pane. It asks nobody. */
+    filed?: true
+    /** It outlived its pane, and was gone when harNES started again. */
+    whileShut?: true
+  } | null
   /**
    * The attempt this row shows (core/quests attemptToken): CLEAR and "seen"
    * name it, so a newer attempt that arrived after the row was drawn is never
@@ -277,6 +289,8 @@ export interface Session extends StagePane {
   notStarted?: NotRunning
   /** It came back without its chat, in the words for it, until the owner writes in the new one (core/standby lostChatSay). */
   lostChat?: string
+  /** Its agent was cut off in the middle of a turn when harNES quit, at `at`, and has not worked since (core/cutOff). `news`: its owner has not had it open yet: a card in NEEDS YOU, or one line for many. */
+  cutOff?: { at: number; news?: 'card' | 'line' }
   id: string
   /** Party slot, 1-based. `P1`, `P2`, ... in the rail. */
   slot: number
@@ -503,6 +517,8 @@ export interface WorldLevel {
   status: SessionStatus
   /** True when this session is live in the party right now. */
   live: boolean
+  /** Its pane is on STANDBY: open, and nothing runs in it. */
+  standby?: boolean
   mercs: number
   /** Last write, for newest-first ordering. */
   lastUsedMs: number

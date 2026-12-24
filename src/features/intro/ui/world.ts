@@ -361,9 +361,11 @@ export function worldPart(x: Ctx): void {
   }
 
   // --- what the Mac shows, drawn: a picture of it, and never taken for the real one ---
-  const POINTER = ['X..........', 'XX.........', 'XoX........', 'XooX.......', 'XoooX......', 'XooooX.....', 'XoooooX....', 'XooooooX...', 'XoooooooX..', 'XooooooooX.', 'XoooooXXXXX', 'XooXooX....', 'XoX.XooX...', 'XX..XooX...', 'X....XooX..', '.....XXX...']
-  function pointer(px: number, py: number): void {
-    POINTER.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') R(c === 'X' ? '#ffffff' : BG, px + i * 2, py + j * 2, 2, 2) }))
+  /** No mouse pointer on it: with one, people pressed the drawn Allow and nothing came of it (2026-12-23). */
+  function caption(mid: number, py: number): void {
+    // Its shadow keeps it readable over the hills.
+    for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) text('sign', 'ONLY A PICTURE', mid + dx, py + dy, '#04060e', true)
+    text('sign', 'ONLY A PICTURE', mid, py, '#f8d878', true)
   }
   function sheet(px: number, py: number, pw: number, ph: number): void {
     R('#04060e', px + 3, py + 4, pw, ph); R('#dcdce0', px + 3, py, pw - 6, ph); R('#dcdce0', px, py + 3, pw, ph - 6); R('#dcdce0', px + 1, py + 1, pw - 2, ph - 2)
@@ -382,7 +384,7 @@ export function worldPart(x: Ctx): void {
     text('mac', 'harNES', l + 46, t + 20, BG); text('mac', 'Notifications', l + 46, t + 35, '#50505a')
     R('#b8b8c0', l + 9, t + 47, 81, 16); R('#0a5ad0', l + 96, t + 47, 81, 16)
     text('mac', 'Options', l + 49, t + 59, BG, true); text('mac', 'Allow', l + 136, t + 59, '#ffffff', true)
-    pointer(l + 154, t + 56)
+    caption(l + 93, t + 82)
   }
   function settings(): void {
     const [l, t] = macAt()
@@ -394,7 +396,7 @@ export function worldPart(x: Ctx): void {
     R('#f4f4f6', l + 8, t + 48, 170, 22)
     text('mac', 'Allow notifications', l + 14, t + 63, BG)
     R('#0a5ad0', l + 142, t + 53, 26, 12); R('#0a5ad0', l + 140, t + 55, 30, 8); R('#ffffff', l + 157, t + 54, 10, 10)
-    pointer(l + 161, t + 59)
+    caption(l + 93, t + 90)
   }
   /** Up and to the right: where the real one flies in. It hops when the drawn one is pressed. */
   function there(px: number, py: number): void {

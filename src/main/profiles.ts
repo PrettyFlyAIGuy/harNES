@@ -199,10 +199,13 @@ export async function readContextFile(sessionId: string): Promise<ContextReading
   }
 }
 
-/** List profiles harNES has created, for the account picker. */
+/** List profiles harNES has created, for the account picker: the folders, and links to one. What Finder leaves there (.DS_Store) is no login. */
 export async function listProfiles(): Promise<string[]> {
   try {
-    return await fsp.readdir(profilesRoot())
+    const root = profilesRoot()
+    const names = (await fsp.readdir(root)).filter((n) => !n.startsWith('.'))
+    const folders = await Promise.all(names.map((n) => fsp.stat(path.join(root, n)).then((s) => s.isDirectory(), () => false)))
+    return names.filter((_, i) => folders[i])
   } catch {
     return []
   }

@@ -23,7 +23,7 @@ import { cardWord, type CardWordInput } from '@core/cardStatus'
 import { questsNeedYouLine } from '@core/questView'
 
 /** Why a pane is in NEEDS YOU. */
-export type NeedsWhy = 'help' | 'failed' | 'done' | 'helpers' | 'back'
+export type NeedsWhy = 'help' | 'failed' | 'done' | 'helpers' | 'cut' | 'back'
 
 /**
  * IS THIS PANE IN NEEDS YOU, AND WHY. In this order:
@@ -34,16 +34,19 @@ export type NeedsWhy = 'help' | 'failed' | 'done' | 'helpers' | 'back'
  *   helpers        one of its quests needs you: rows under the quest log's
  *                  NEEDS YOU (core/questView), the count every merc count shares
  *                  (core/subagents mercTally `attention`, from questJournal).
+ *   cut            its agent was cut off in the middle of a turn when harNES
+ *                  closed, and nobody has had it open since (core/cutOff).
  *   back           put away with LATER, come back and not opened since
  *                  (core/later), whatever its status says by now.
  * A plain shell never needs you: it has no reason to, and no helpers.
  */
-export function needsYouWhy(m: CardWordInput, helpersNeedYou: number, back = false): NeedsWhy | null {
+export function needsYouWhy(m: CardWordInput, helpersNeedYou: number, back = false, cut = false): NeedsWhy | null {
   const word = cardWord(m)
   if (word === 'HELP') return 'help'
   if (word === 'FAILED') return 'failed'
   if (word === 'DONE') return 'done'
   if (m.kind === 'agent' && helpersNeedYou > 0) return 'helpers'
+  if (cut) return 'cut'
   if (back) return 'back'
   return null
 }
@@ -52,6 +55,8 @@ export type NeedsMember = CardWordInput & {
   id: string
   /** When main last changed the pane's status (Session.statusSince). */
   statusSince?: number | null
+  /** Session.cutOff. */
+  cutOff?: { at: number; news?: 'card' | 'line' }
 }
 
 export interface NeedsEntry<T> {
@@ -71,7 +76,7 @@ export interface NeedsEntry<T> {
  * with both reasons has waited since the older of the two.
  */
 export function needsSince(why: NeedsWhy, statusSince: number | null | undefined, helperSince: number | null | undefined, helpers: number): number | null {
-  const own = why === 'helpers' || why === 'back' ? null : statusSince ?? null
+  const own = why === 'helpers' || why === 'back' || why === 'cut' ? null : statusSince ?? null
   const helper = helpers > 0 ? helperSince ?? (why === 'helpers' ? statusSince ?? null : null) : null
   const known = [own, helper].filter((t): t is number => t !== null)
   return known.length ? Math.min(...known) : null
@@ -89,9 +94,9 @@ export function needsYouList<T extends NeedsMember>(
   const out: NeedsEntry<T>[] = []
   for (const pane of members) {
     const h = pane.kind === 'agent' ? helpersOf(pane.id) : { count: 0, since: null }
-    const why = needsYouWhy(pane, h.count, back(pane.id))
+    const why = needsYouWhy(pane, h.count, back(pane.id), pane.cutOff?.news === 'card')
     if (!why) continue
-    out.push({ pane, why, helpers: h.count, since: needsSince(why, pane.statusSince, h.since, h.count) })
+    out.push({ pane, why, helpers: h.count, since: why === 'cut' ? pane.cutOff!.at : needsSince(why, pane.statusSince, h.since, h.count) })
   }
   // Stable: ties and unknowns keep the order given.
   return out.sort((a, b) => (a.since ?? Infinity) - (b.since ?? Infinity))

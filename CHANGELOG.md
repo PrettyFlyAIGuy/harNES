@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (2026-12-23)
+## 1.0.0 (2026-12-24)
 
 The first public release: a Mac app that runs your Claude Code and Codex panes as a party.
 

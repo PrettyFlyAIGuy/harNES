@@ -1,0 +1,57 @@
+@charset "UTF-8";
+/* THE ABOUT WINDOW (main/about). One fixed size, one center axis. The page runs
+   no script, so main puts the theme's colors in as --about-*; until then, and
+   for a role a theme leaves out, the flagship's. The sheet is its own: the
+   board's would bring 1,700 lines this page has no use for. */
+@import './fonts/fonts.css';
+
+/* `html`, not `:root`: main's colors must win. */
+html {
+  --about-bg: #101010; --about-paper: #000000; --about-text: #dcdcdc; --about-dim: #bcbcbc;
+  --about-border: #7c7c7c; --about-accent: #3cbcfc; --about-selected: #f8d878; --about-logo: #f83800;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--about-bg); color: var(--about-text); }
+/* There is no title bar, so the window is moved by its ground. */
+body { -webkit-app-region: drag; user-select: none; cursor: default; }
+main { height: 100%; padding: 48px 32px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+
+/* The top bar's lockup (styles.css .pill), its type at 32px. Press Start 2P draws
+   in 7 of its 8 cells and sits high, hence the uneven padding: the ink is centered. */
+.pill, .pill-in {
+  --cap: 21px;
+  clip-path: polygon(var(--cap) 0, calc(0.566 * var(--cap)) 4.95%, calc(0.218 * var(--cap)) 18.83%, calc(0.025 * var(--cap)) 38.87%, calc(0.025 * var(--cap)) 61.13%, calc(0.218 * var(--cap)) 81.17%, calc(0.566 * var(--cap)) 95.05%, var(--cap) 100%, calc(100% - var(--cap)) 100%, calc(100% - 0.566 * var(--cap)) 95.05%, calc(100% - 0.218 * var(--cap)) 81.17%, calc(100% - 0.025 * var(--cap)) 61.13%, calc(100% - 0.025 * var(--cap)) 38.87%, calc(100% - 0.218 * var(--cap)) 18.83%, calc(100% - 0.566 * var(--cap)) 4.95%, calc(100% - var(--cap)) 0);
+}
+.pill { padding: 4px; background: var(--about-logo); font-weight: 400; }
+.pill-in { display: block; padding: 14px 26px 10px 32px; background: var(--about-paper);
+           font: 32px/1.2 'Press Start 2P', 'Courier New', monospace; letter-spacing: 2px; }
+.pill-nes { color: var(--about-logo); }
+
+.console, .version, nav a { font-family: 'Silkscreen', 'Courier New', monospace; font-size: 16px; line-height: 24px; }
+/* Letter-spacing trails the last letter: the same again in front keeps the ink on the axis. */
+.console { margin-top: 12px; letter-spacing: 4px; padding-left: 4px; color: var(--about-dim); }
+.version { margin-top: 8px; letter-spacing: 1px; padding-left: 1px; }
+
+/* Who made it: more than the terms, less than the wordmark. Press Start 2P keeps the name's capitals, which Silkscreen has not. */
+.maker { margin-top: 32px; font: 16px/24px 'Press Start 2P', 'Courier New', monospace; color: var(--about-dim); white-space: nowrap; }
+.maker b { font-weight: 400; color: var(--about-text); }
+.accounts { margin-top: 12px; display: flex; gap: 20px; -webkit-app-region: no-drag; }
+.accounts a { display: flex; align-items: center; gap: 8px; padding: 4px 6px; font: 500 16px/24px 'IBM Plex Mono', ui-monospace, monospace; color: var(--about-accent); text-decoration: none; cursor: pointer; outline: none; }
+.accounts svg { width: 16px; height: 16px; }
+.accounts a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.accounts a:focus-visible { outline: 2px solid var(--about-accent); outline-offset: 2px; }
+
+.terms { margin-top: 32px; font: 15px/1.7 'IBM Plex Mono', ui-monospace, monospace; white-space: nowrap; }
+
+nav { margin-top: 32px; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; -webkit-app-region: no-drag; }
+nav a { position: relative; isolation: isolate; display: block; padding: 10px 0; color: var(--about-text); text-decoration: none; letter-spacing: 1px; text-indent: 1px; cursor: pointer; outline: none; }
+/* The frame of every harNES window (.ffwin), under the word so that its cut corners do not cut the focus ring. */
+nav a::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 2px solid var(--about-text); box-shadow: inset 0 0 0 2px var(--about-border);
+                clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px); }
+nav a:hover::before { box-shadow: inset 0 0 0 2px var(--about-selected); }
+nav a:active { color: var(--about-bg); }
+nav a:active::before { background: var(--about-text); box-shadow: none; }
+nav a:focus-visible { outline: 2px solid var(--about-accent); outline-offset: 2px; }
+
+.owner { margin-top: auto; font: 13px/1.5 'IBM Plex Mono', ui-monospace, monospace; color: var(--about-dim); }

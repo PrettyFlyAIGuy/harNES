@@ -295,13 +295,13 @@ export function verifiedPids(
 /** Why they were flagged, as the quest log's row says it. */
 export const REASON_SHORT: Record<LeftoverReason, string> = {
   'pane-closed': 'PANE CLOSED',
-  reparented: 'PARENT CHANGED',
+  reparented: 'PROGRAM CLOSED',
   outlived: 'COMMAND ENDED',
 }
 
 /** The same, in a sentence, for the row's details. */
 export const REASON_LONG: Record<LeftoverReason, string> = {
   'pane-closed': 'The pane that started them has closed.',
-  reparented: 'They were handed to launchd (PID 1): what started them has gone.',
+  reparented: 'What started them has closed, and they run on by themselves.',
   outlived: 'The command that started them ended more than 3 minutes ago.',
 }

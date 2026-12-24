@@ -3,6 +3,7 @@
  * NEEDS YOU because of a quest. Its agent may still pick the result up. When
  * the pane stops and it has not, the quest needs the owner, for a day from then.
  */
+import { ORPHAN_DETACHED } from '@core/quests'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -24,7 +25,7 @@ const session = (status: SessionStatus, mercs: Mercenary[], o: Partial<Session> 
 
 /** What the window shows for a board, through the same calls App makes. */
 function board(sessions: Session[], asks: Record<string, number | null>, now = NOW, orphans: Mercenary[] = []) {
-  const html = renderToStaticMarkup(createElement(QuestRail, { sessions, activeId: null, asks, now, orphans: orphans.length ? [{ id: 'orphan:detached', title: 'DETACHED', mercs: orphans }] : [], onOpenReport: async () => null, onRevealReport: () => {}, onClear: () => {} } as never))
+  const html = renderToStaticMarkup(createElement(QuestRail, { sessions, activeId: null, asks, now, orphans: orphans.length ? [{ id: ORPHAN_DETACHED, title: 'DETACHED', mercs: orphans }] : [], onOpenReport: async () => null, onRevealReport: () => {}, onClear: () => {} } as never))
   const lists = (id: string) => paneMercLists(sessions.find((s) => s.id === id)!, [], asks)
   const needs = needsYouList(sessions as never, (id) => ({ count: mercTally(lists(id), now).attention, since: attentionSince(lists(id), now) }))
   const section = (cls: string) => { const at = html.indexOf(`class="qgroup ${cls}"`); return at < 0 ? '' : html.slice(at, html.indexOf('class="qgroup ', at + 10) < 0 ? undefined : html.indexOf('class="qgroup ', at + 10)) }

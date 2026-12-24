@@ -18,8 +18,10 @@
  *               the outcome and cannot pick it up now, and it has not been
  *               opened or dismissed. Until the owner has looked at it.
  *   UNCOLLECTED would need you, but its pane's card says WORKING: its agent may
- *               still pick it up (the owner, 2026-12-21). Drawn under AT WORK
+ *               still pick it up. Drawn under AT WORK
  *               with how it ended, WAITING FOR ITS AGENT, counted nowhere.
+ *   READING     it ended before harNES started, and the chat that says whether its agent was told is not read to its
+ *               end yet (main/askBook). Counted nowhere; the log's head says that chats are being read.
  *   JUST ENDED  its outcome was delivered back to the agent that launched it:
  *               drawn at the foot of AT WORK, in its own word (DONE, FAILED),
  *               for DELIVERED_LINGER_MS after the delivery, counted nowhere.
@@ -53,10 +55,10 @@ export const COLLECT_SETTLE_MS = 10_000
 /** How long a row whose outcome reached its launcher stays drawn (JUST ENDED), from the delivery. */
 export const DELIVERED_LINGER_MS = 60_000
 
-export type QuestStanding = 'at-work' | 'uncollected' | 'needs-you' | 'just-ended' | 'filed'
+export type QuestStanding = 'at-work' | 'uncollected' | 'reading' | 'needs-you' | 'just-ended' | 'filed'
 
-/** What main says of each uncollected ending, by askKey (main/askBook): null while its agent may still collect it, since when it has asked for the owner, or filed. */
-export type QuestAsk = number | null | 'filed'
+/** What main says of each uncollected ending, by askKey (main/askBook): null while its agent may still collect it, since when it has asked for the owner, `reading` while nobody can say yet, or filed. */
+export type QuestAsk = number | null | 'reading' | 'filed'
 export type QuestAsks = Readonly<Record<string, QuestAsk>>
 
 /** One row's name in QuestAsks: its list, whose it is, and its attempt. The pane is not in it: a closed pane's row keeps its place. */
@@ -66,7 +68,7 @@ export function askKey(kind: string, m: Pick<Mercenary, 'agentId' | 'session' | 
 
 /** What the row's pane adds to where it stands. */
 export interface PaneSays {
-  /** Its card says WORKING: its agent may still collect what ended (the owner's rule, 2026-12-21). */
+  /** Its card says WORKING: its agent may still collect what ended. */
   working: boolean
   /** What main says of this row (QuestAsks), and it decides. Undefined: main has not said, so `working` and its own evidence do. */
   asked?: QuestAsk | undefined
@@ -99,7 +101,7 @@ export function questAtWork(m: Pick<Mercenary, 'state' | 'outcome' | 'running'>)
  * answer (a job awaiting input, drawn `left`): NEEDS YOU, whatever its age.
  */
 export function questStanding(
-  m: Pick<Mercenary, 'state' | 'outcome' | 'finishedAt' | 'stopped' | 'uncertain' | 'checkedAt' | 'read' | 'receipt' | 'endSeenAt' | 'startedAt' | 'running'>,
+  m: Pick<Mercenary, 'state' | 'outcome' | 'finishedAt' | 'stopped' | 'uncertain' | 'checkedAt' | 'read' | 'receipt' | 'endSeenAt' | 'startedAt' | 'running' | 'owner'>,
   now: number,
   open = false,
   pane: PaneSays = { working: false },
@@ -108,6 +110,9 @@ export function questStanding(
   // WAITING FOR THE OWNER it needs them, whatever else is said; unless they dismissed it, which the window says as `filed`
   // while UNDO runs (renderer/hiddenQuests). Main's book never holds an open row as filed (main/askBook note).
   if (open) return pane.asked === 'filed' ? 'filed' : 'needs-you'
+  // FILED WITH THE PANE ITS OWNER CLOSED (core/closedPanes): it was over by then, or the close stopped it.
+  // Not while nobody can say yet: its chat is still being read.
+  if (m.owner?.filed) return pane.asked === 'reading' ? 'reading' : 'filed'
   const r = m.receipt
   const end = questEndAt(m)
   if (r?.state === 'delivered') {
@@ -117,7 +122,7 @@ export function questStanding(
   // OPENED BY THE OWNER: collected. (DISMISS and CLEAR take the row out of the lists before it gets here.)
   if (m.read === true) return 'filed'
   // MAIN SAYS (main/askBook): it waits on its agent, it asks, or the owner looked at it a day ago. Never filed unseen.
-  if (pane.asked !== undefined) return pane.asked === null ? 'uncollected' : pane.asked === 'filed' ? 'filed' : 'needs-you'
+  if (pane.asked !== undefined) return pane.asked === null ? 'uncollected' : pane.asked === 'filed' || pane.asked === 'reading' ? pane.asked : 'needs-you'
   // Not said: harNES first met it already over (or this is no live board). A day old by its own evidence, it is filed.
   const from = questAskFrom(m)
   if (from !== null && now - from >= QUEST_FRESH_MS) return 'filed'
@@ -138,6 +143,8 @@ export interface QuestView {
   atWork: QuestRow[]
   /** Ended, nobody told, their pane still at work: newest first. Counted in neither number. */
   uncollected: QuestRow[]
+  /** Ended before harNES started, their chat not read to its end yet. Counted in neither number. */
+  reading: QuestRow[]
   /** Delivered in the last minute, newest first. Counted in neither number. */
   justEnded: QuestRow[]
 }
@@ -148,7 +155,7 @@ const saysOf = (l: Pick<MercList, 'kind' | 'pane'>, m: Mercenary): PaneSays =>
 
 /** The lists' rows, each placed by questStanding. Filed rows are left out. */
 export function questView(lists: readonly Pick<MercList, 'kind' | 'mercs' | 'open' | 'pane'>[], now: number): QuestView {
-  const out: QuestView = { needsYou: [], atWork: [], uncollected: [], justEnded: [] }
+  const out: QuestView = { needsYou: [], atWork: [], uncollected: [], reading: [], justEnded: [] }
   for (const l of lists) {
     for (const m of l.mercs) {
       const standing = questStanding(m, now, l.open?.(m) === true, saysOf(l, m))
@@ -157,6 +164,7 @@ export function questView(lists: readonly Pick<MercList, 'kind' | 'mercs' | 'ope
       if (standing === 'needs-you') out.needsYou.push(row)
       else if (standing === 'at-work') out.atWork.push(row)
       else if (standing === 'uncollected') out.uncollected.push(row)
+      else if (standing === 'reading') out.reading.push(row)
       else out.justEnded.push(row)
     }
   }
@@ -216,20 +224,22 @@ export function questsNeedYouLine(n: number): string {
   return n === 1 ? '1 QUEST NEEDS YOU' : `${n} QUESTS NEED YOU`
 }
 
-/** The id of YOUR TURN's entry for the quests no pane owns. No pane has it: choosing it opens the quest log on those rows. */
+/** The id of YOUR TURN's entry for the quests harNES can match to no pane. No pane has it: choosing it opens the quest log on those rows. */
 export const NOBODYS = 'nobodys-quests'
 
 /**
- * YOUR TURN'S LIST: every pane that needs the owner, and one entry,
- * CLOSED PANES, when anything in the log's own boxes (PANE CLOSED, UNKNOWN
- * PANE) does, in its place by how long it has waited. Whatever the quest log draws as needing the owner is
+ * YOUR TURN'S LIST: every pane that needs the owner, each closed pane that
+ * left something behind which does (core/closedPanes), and one entry for what
+ * harNES can match to no pane (UNKNOWN PANE), all by how long they have waited. Whatever the quest log draws as needing the owner is
  * in it, so the top bar never says ALL CLEAR over one.
  */
 export function yourTurn<P extends { id: string }>(
-  panes: ReadonlyArray<{ pane: P; why: 'help' | 'failed' | 'done' | 'helpers' | 'back'; helpers: number; since: number | null }>,
+  panes: ReadonlyArray<{ pane: P; why: 'help' | 'failed' | 'done' | 'helpers' | 'cut' | 'back'; helpers: number; since: number | null }>,
   nobodys: { count: number; since: number | null },
-): Array<{ pane: P | { id: string; slot: null; title: string }; why: 'help' | 'failed' | 'done' | 'helpers' | 'back'; helpers: number; since: number | null }> {
-  if (nobodys.count === 0) return [...panes]
-  const mine = { pane: { id: NOBODYS, slot: null, title: 'CLOSED PANES' }, why: 'helpers' as const, helpers: nobodys.count, since: nobodys.since }
-  return [...panes, mine].sort((a, b) => (a.since ?? Infinity) - (b.since ?? Infinity))
+  closed: ReadonlyArray<{ pane: { id: string; slot: null; title: string; when?: string; about?: string | null }; count: number; since: number | null }> = [],
+): Array<{ pane: P | { id: string; slot: null; title: string; when?: string; about?: string | null }; why: 'help' | 'failed' | 'done' | 'helpers' | 'cut' | 'back'; helpers: number; since: number | null }> {
+  const mine = [...closed, { pane: { id: NOBODYS, slot: null, title: 'UNKNOWN PANE' }, count: nobodys.count, since: nobodys.since }]
+    .filter((e) => e.count > 0).map((e) => ({ pane: e.pane, why: 'helpers' as const, helpers: e.count, since: e.since }))
+  if (mine.length === 0) return [...panes]
+  return [...panes, ...mine].sort((a, b) => (a.since ?? Infinity) - (b.since ?? Infinity))
 }

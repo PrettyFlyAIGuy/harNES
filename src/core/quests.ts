@@ -12,7 +12,7 @@
 import type { Mercenary } from '@shared/types'
 import { QUEST_FRESH_MS } from './questView'
 import { atTime, sinceTime } from './questPlain'
-import { SESSION_ENDED_CAUSE, evidenceOfEnd, isToken, settleFacts } from './questFacts'
+import { PANE_CLOSED_CAUSE, SESSION_ENDED_CAUSE, evidenceOfEnd, isToken, settleFacts } from './questFacts'
 
 export { PANE_CLOSED_CAUSE, SESSION_ENDED_CAUSE, settleFacts } from './questFacts'
 
@@ -794,12 +794,12 @@ export function recordMerc(r: QuestRecord, held = false): Mercenary {
     ...(RECORD_OUTCOMES.has(r.state) && !unread && !sessionEnded
       ? { outcome: noEnd
           ? { state: r.state as NonNullable<Mercenary['outcome']>['state'], at: null, after }
-          : { state: r.state as NonNullable<Mercenary['outcome']>['state'], at: r.state === 'idle' ? r.lastObservedAt : r.cause !== null ? r.endedAt : null } }
+          : { state: r.state as NonNullable<Mercenary['outcome']>['state'], at: r.state === 'idle' ? r.lastObservedAt : r.cause !== null ? r.endedAt : null, ...(r.cause === PANE_CLOSED_CAUSE ? { closed: true as const } : {}) } }
       : {}),
     ...(isUnknown(r) && !unread
       ? { uncertain: { state: r.state as 'lost-contact' | 'outcome-unknown', since: r.lastObservedAt } }
       : {}),
-    ...(placement === 'detached' ? { owner: { state: 'detached' as const, label: r.ownerLabel } } : {}),
+    ...(placement === 'detached' ? { owner: { state: 'detached' as const, label: r.ownerLabel, at: r.detachedAt, aliveAt: numOf(r.extra?.['aliveAt']) } } : {}),
     ...(placement === 'owner-unknown' ? { owner: { state: 'unknown' as const, label: r.ownerLabel } } : {}),
     ...(hold ? { checkedAt: r.lastObservedAt, unconfirmed: true } : {}),
     // THE RECEIPT ITS READER SAVED (extra.receipt and receiptAt): whether its launcher got the outcome.

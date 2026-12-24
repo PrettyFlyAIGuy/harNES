@@ -9,7 +9,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
 import { createRevisions, isLiveSuccess } from '../src/main/revision'
-import { QuestRail, sweepPicks, READING_HISTORY } from '../src/renderer/components/QuestRail'
+import { QuestRail, sweepPicks, READING_CHATS } from '../src/renderer/components/QuestRail'
 import { detectPartyEvents } from '../src/core/animation'
 import { mercTally, mercWork, isInterimNotice, noticesInEnvelope, helperVerdict, seenOnSight, mercWord, questJournal, QUEST_DONE_SHOWN } from '../src/core/subagents'
 import { cleanPicks, newRecord, OWN_CAMP, recordMerc } from '../src/core/quests'
@@ -216,17 +216,17 @@ describe('READING HISTORY and RECORDED', () => {
   it('while the first read is going: a plain line naming the pane, and no RECORDED or DONE count', () => {
     const html = draw(sess({ readingHistory: true }))
     expect(html).toContain(`<div class="qgroup-reading silk"`)
-    expect(html).toContain(`P4 ${READING_HISTORY}</div>`)
+    expect(html).toContain(`${READING_CHATS}</div>`)
     expect(html).not.toContain('RECORDED')
     expect(html).not.toContain('1 DONE')
     const done = draw(sess())
-    expect(done).not.toContain(READING_HISTORY)
+    expect(done).not.toContain(READING_CHATS)
     expect(done).not.toContain('1 DONE')
   })
 
   it('a pane with nothing listed yet still shows that it is being read', () => {
     const html = draw(sess({ readingHistory: true, mercs: [] }))
-    expect(html).toContain(READING_HISTORY)
+    expect(html).toContain(READING_CHATS)
   })
 
   it('the line is fixed: one height, no spinner, nothing scrolls or animates', () => {

@@ -16,7 +16,9 @@ import { fallbackTitle, projectSlug } from '@core/transcript'
 import type { PersistedPane } from '@core/layout'
 import type { Session, Terminal } from '@shared/types'
 import type { MercWork } from '@core/subagents'
+import { savedTurn } from './cutOff'
 import { bindingIsGuess, couldNotRun, resumableShell, type Pane } from './panes'
+import { getAdapter } from '../agents'
 import { accessBadge } from './startReport'
 
 export interface BoardInput {
@@ -167,6 +169,7 @@ export function buildSessions(input: BoardInput): Session[] {
       standby: input.parked(pane.id) && !couldNotRun(pane),
       ...(pane.notStarted ? { notStarted: pane.notStarted } : {}),
       ...(pane.lostChat?.say ? { lostChat: pane.lostChat.say } : {}),
+      ...(pane.cutOff ? { cutOff: { at: pane.cutOff.at, ...(pane.cutOff.seen ? {} : { news: pane.cutOff.many ? 'line' as const : 'card' as const }) } } : {}),
     })
   }
   // Pinned first, then manual order. Never by status.
@@ -224,29 +227,32 @@ function resumeOf(p: Pane, started: (p: Pane) => boolean): { resumeId?: string |
   // not exist, and is not saved as one to resume.
   // One that lost its chat keeps the old id till then: quit before it was used, it comes back and says so again.
   if (p.unstartedFresh && !(p.adoptedId && p.adoptedId !== p.id && started(p))) {
-    if (p.lostChat) return p.lostChat.id === p.id ? {} : { resumeId: p.lostChat.id }
+    if (p.lostChat?.id) return p.lostChat.id === p.id ? {} : { resumeId: p.lostChat.id }
     return { resumeId: null }
   }
   const session = p.adoptedId
+  // AN AGENT TYPED INTO A TERMINAL, no chat of its own known. Codex: saved as every Codex pane is, it starts a new one.
+  if (!session && p.kind === 'shell') return getAdapter(p.agentId).identity === 'assign' ? { resumeId: null } : {}
   if (!session || (p.kind === 'agent' && session === p.id)) return {}
   return { resumeId: bindingIsGuess(p) ? null : session }
 }
+
+/** What it was in the middle of (main/cutOff), of the chat it will be opened on. */
+const cutOffFields = (p: Pane, r: { resumeId?: string | null }, parked: boolean) => savedTurn(p, parked, r.resumeId === undefined ? p.id : r.resumeId)
 
 /**
  * The panes worth bringing back next launch, in seat order. `started` says
  * whether a guessed pane's new conversation really exists (main/layout
  * freshConversationExists); without it, none is believed.
  */
-export function layoutPanes(panes: Iterable<Pane>, started: (p: Pane) => boolean = () => false): PersistedPane[] {
+export function layoutPanes(panes: Iterable<Pane>, started: (p: Pane) => boolean = () => false, parked: (id: string) => boolean = () => false): PersistedPane[] {
   return [...panes]
     // A demo pane restored into a real board would be a lie that outlived its
     // session, so it is never written.
     //
-    // A SHELL is written only when it is holding a conversation that can be
-    // reopened by name: an agent was noticed in it, that agent's transcript
-    // was found, and its adapter can be told which session to resume. Then the
-    // pane comes back as the session you left - the case where you started an
-    // agent in a terminal, restarted, and lost it. A shell with nothing but
+    // A SHELL is written only while an agent is in front of it. The pane comes
+    // back as the session you left, or, when that is not known, in its seat
+    // with a word about it (resumeOf). A shell with nothing but
     // scrollback in it is still never written: restoring one would hand you an
     // empty prompt in place of the pane you remember.
     .filter((p) => !p.demo && (p.kind !== 'shell' || resumableShell(p)))
@@ -260,6 +266,7 @@ export function layoutPanes(panes: Iterable<Pane>, started: (p: Pane) => boolean
       // goes beside it, and only when it was verified (resumeOf).
       id: p.id,
       ...resumeOf(p, started),
+      ...cutOffFields(p, resumeOf(p, started), parked(p.id)),
       cwd: p.cwd, account: p.account, slot: p.slot, railPinned: p.railPinned,
       label: p.label, lastPromptAt: p.lastPromptAt, lastActivityAt: p.lastActivityAt,
       ...(p.diedAt ? { diedAt: p.diedAt } : {}),

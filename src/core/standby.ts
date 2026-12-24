@@ -42,6 +42,14 @@ export function lostChatSay(was: { model?: string | null; prompted?: number | nu
   return was.prompted ? 'New chat. No earlier one was found.' : null
 }
 
+/** AN AGENT TYPED INTO A TERMINAL, its chat not known: it comes back in its seat, and this says how to get the chat. */
+export const untoldChatSay = (was: { model?: string | null; prompted?: number | null }): string | null =>
+  was.model || was.prompted ? "New chat. harNES couldn't find the one open here. If there was one, type /resume to pick it." : null
+
+/** A CODEX PANE STARTS A NEW CHAT AFTER EVERY RESTART, however it was opened. Nothing to say where nobody ever wrote. */
+export const codexChatSay = (was: { model?: string | null; prompted?: number | null }): string | null =>
+  was.model || was.prompted ? 'New chat. To go on with your last one, type /resume.' : null
+
 export type Start = () => Promise<void>
 
 export class Standby {

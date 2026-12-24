@@ -205,10 +205,15 @@ describe('parseLayout', () => {
 })
 
 describe('cleanStage', () => {
-  it('never lets the active pane also be pinned', () => {
-    expect(cleanStage({ active: 'a', pinned: ['a', 'b'] }, ['a', 'b'])).toEqual({
-      active: 'a', pinned: ['b'],
-    })
+  it('two panes side by side come back as they were: which is held, which is only beside it', () => {
+    const pair = { active: 'a', pinned: ['a'], beside: ['b'] }
+    expect(cleanStage(pair, ['a', 'b'])).toEqual(pair)
+    expect(parseLayout(JSON.stringify(serializeLayout(input({ stage: pair }))))!.stage).toEqual(pair)
+    expect(cleanStage({ ...pair, beside: ['gone', 'a', 7, 'b', 'b'] }, ['a', 'b'])).toEqual(pair)
+  })
+  it('a held active pane takes one place of the four, and the rest gives way', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e']
+    expect(cleanStage({ active: 'a', pinned: ['a', 'b', 'c'], beside: ['d', 'e'] }, ids)).toEqual({ active: 'a', pinned: ['a', 'b', 'c'], beside: ['d'] })
   })
 
   it('dedupes the pinned list', () => {
@@ -267,6 +272,15 @@ describe('settings persistence', () => {
     }))))
     expect(out?.settings.bandMode).toBe('none')
     expect(out?.settings.mercBandCap).toBe(8)
+  })
+
+  it('a new board lists the mercs of the pane you are on; a saved choice stays', () => {
+    expect(parseLayout(JSON.stringify({ version: LAYOUT_VERSION }))?.settings.bandMode).toBe('active')
+    for (const bandMode of ['none', 'active', 'all'] as const) {
+      expect(parseLayout(JSON.stringify(serializeLayout(input({ settings: { ...DEFAULT_SETTINGS, bandMode } }))))?.settings.bandMode).toBe(bandMode)
+    }
+    // Written before the three choices existed: its "off" is COUNTS ONLY.
+    expect(parseLayout(JSON.stringify({ version: LAYOUT_VERSION, settings: { showMercsInParty: false } }))?.settings.bandMode).toBe('none')
   })
 
   it('falls back to defaults when the file has no settings at all', () => {

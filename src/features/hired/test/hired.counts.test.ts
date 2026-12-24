@@ -73,7 +73,7 @@ describe('the counts are the rows, for what the hired feature sends', () => {
     await b.scan(3)
     expect(screen([session('p1', 1)])).toMatchObject({ drawn: 0, waiting: 0, atWork: 0 })
   })
-  it('its pane closed on it uncollected: 1 everywhere, under PANE CLOSED', async () => {
+  it('its pane closed on it uncollected: 1 everywhere, under CLOSED PANES', async () => {
     job(['p1'], failed)
     await b.scan(3)
     b.eject('p1', 'P1 FERN')

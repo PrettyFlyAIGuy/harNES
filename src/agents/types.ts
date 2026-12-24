@@ -97,6 +97,8 @@ export interface AgentReading {
    * core/startFlags.
    */
   access?: AccessReading | null
+  /** When the record said so; null when it has no time for it (Claude: see `turn`). */
+  accessAt?: number | null
 }
 
 /**

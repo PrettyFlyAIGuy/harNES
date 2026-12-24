@@ -13,7 +13,8 @@
  *    Every other key there is the agent's, ⌃ with a letter included.
  *  - NO KEY ANSWERS A QUESTION NOBODY HAS SEEN YET. For a second after harNES
  *    gave a pane the keyboard, nothing typed, pasted or dictated reaches it if it
- *    is asking (Arrival), nor what was kept while it opened (Held).
+ *    is asking (Arrival). One that has just been opened keeps it all instead, and
+ *    its question gets none of it (renderer/keeper).
  *    Nor does ESC reach an agent if ESC is what brought the pane back: pressed
  *    twice on the map, the second one said No, or stopped the agent's work.
  *  - When the last surface closes, the pane that had the keyboard gets it back.
@@ -31,6 +32,7 @@
  */
 
 import { boardKey, type BoardKeyEvent } from '@core/boardKeys'
+import { keepFor, keeping, pressed as pressedAt, runKeepers } from './keeper'
 
 export const SURFACES: ReadonlyArray<{ selector: string; what: string }> = [
   { selector: 'dialog[open]', what: 'CHATS' },
@@ -40,10 +42,10 @@ export const SURFACES: ReadonlyArray<{ selector: string; what: string }> = [
   { selector: '[role="alertdialog"]', what: 'any question' },
   { selector: '[role="menu"]', what: 'GROUPS, VIEW, PORTS, the pane menu, MOVE, a group bar menu, a spell menu' },
   { selector: '.cg-menu', what: 'the group picker on a card' },
-  { selector: '.intro', what: 'the intro, over everything' },
+  { selector: '.intro:not([data-leaving])', what: 'the intro, over everything, until its last button is pressed' },
 ]
 /** The ones that cover the board, as against a menu beside it: a press outside a menu still lands. */
-const SCREENS = 'dialog[open], .overlay, .map, [role="alertdialog"], .intro'
+const SCREENS = 'dialog[open], .overlay, .map, [role="alertdialog"], .intro:not([data-leaving])'
 /** What works from behind a screen: the logo, which closes it. */
 export const WAY_OUT = '[data-way-out]'
 const ANY = SURFACES.map((s) => s.selector).join(', ')
@@ -97,69 +99,47 @@ export function leaveBoxes(doc: Pick<Document, 'activeElement'> = document): voi
 }
 
 /**
- * WHAT IS TYPED WHILE A PANE OPENS IS THAT PANE'S. From the press to the moment its
- * process runs and it has the keyboard, letters went to the pane before it, or to
- * the loading plate and nowhere. They are kept here and typed into it.
- * ENTER is not kept: nothing is sent, and nothing answered, that nobody has seen.
+ * WHAT IS TYPED BETWEEN THE PRESS THAT OPENS A PANE AND THE PANE. There is no terminal
+ * for it yet: letters went to the pane before it, or to the loading plate and nowhere.
+ * They are collected here and handed to that pane's keeper (renderer/keeper), and to no
+ * other's: opened twice in a row, each has its own. ENTER is not collected.
  */
 export class Held {
-  private text: string[] | null = null
-  private opening = 0
-  get on(): boolean { return this.text !== null }
-  get busy(): boolean { return this.opening > 0 }
-  begin(): void { this.opening++; this.text ??= [] }
-  /** One opening is over. True when it was the last. */
-  end(): boolean { this.opening = Math.max(0, this.opening - 1); return this.opening === 0 }
+  private text = ''
   /** Is this press kept from the page? A chord is not: another pane can be opened, or FIND. */
   takes(e: Pick<KeyboardEvent, 'type' | 'key' | 'metaKey' | 'ctrlKey' | 'isComposing'>): boolean {
-    if (!this.text || e.type !== 'keydown' || e.metaKey || e.ctrlKey || e.isComposing || /^(Shift|Alt|CapsLock|Fn|Dead|Process)$/.test(e.key)) return false
-    if ([...e.key].length === 1) this.text.push(e.key)
-    else if (e.key === 'Backspace') this.text.pop()
+    if (e.type !== 'keydown' || e.metaKey || e.ctrlKey || e.isComposing || /^(Shift|Alt|CapsLock|Fn|Dead|Process)$/.test(e.key)) return false
+    if ([...e.key].length === 1) this.text += e.key
+    else if (e.key === 'Backspace') this.text = [...this.text].slice(0, -1).join('')
     return true
   }
-  add(text: string): void { this.text?.push(...text) }
-  /** Everything kept, and no more is. */
-  give(): string { const t = this.text?.join('') ?? ''; this.text = null; return t }
+  add(text: string): void { this.text += text }
+  /** Everything collected so far, once. */
+  give(): string { const t = this.text; this.text = ''; return t }
 }
-const held = new Held()
-/**
- * The longest it is kept for a pane that has opened: a separate copy or a slow login on a
- * busy Mac takes more than the second and a half this was at first. Until the
- * pane has the keyboard and shows what it is; or is closed; or somebody goes elsewhere.
- */
+/** The pane that is being opened now, the last one asked for. */
+let held: { keys: Held; id: string | null } | null = null
+/** The longest a pane that has opened may take to have the keyboard. */
 const HELD_MS = 10_000
-/** What becomes of what was kept for this pane. Dropped, as a key pressed now would be: it was meant for a prompt, not for a question. */
-export function forKept(pane: string, on: Pick<Terminals, 'answers' | 'ready'>, waited: boolean): 'type' | 'drop' | 'wait' {
-  if (on.answers(pane)) return 'drop'
-  // Neither a prompt nor a question in all that time: a question may still come, so it is not typed blind.
-  return on.ready(pane) ? 'type' : waited ? 'drop' : 'wait'
-}
 /** What the watcher below was given: which pane an element is in, and typing into one. */
 let stage: Terminals | null = null
 /** A pane is being opened. Call the answer with its id once its process runs, or null when it did not open. */
 export function holdTyping(doc: Document = document): (id: string | null) => void {
   leaveBoxes(doc)
-  held.begin()
+  const mine = { keys: new Held(), id: null as string | null }
+  held = mine
   return (id) => {
-    if (!held.end()) return
+    if (id === null) return void (held === mine && (held = null))
+    mine.id = id
+    keepFor(id, mine.keys.give())
     const from = performance.now()
-    /** It has been the pane on the stage: from then on, another one there means somebody went to it, or this one closed. */
-    let seen = false
     const look = (): void => {
-      // Another one has been asked for meanwhile: what is kept is that one's.
-      if (!held.on || held.busy) return
-      const on = stage?.active() ?? null
-      if (on === id) seen = true
-      else if (seen) return void held.give()
       const at = doc.activeElement
-      if (id !== null && at && stage?.paneOf(at) === id) {
-        // It may be about to ask (trust this folder?): what it is comes first, for as long as it is waited for.
-        const what = forKept(id, stage, performance.now() - from > HELD_MS)
-        if (what === 'wait') return void setTimeout(look, 15)
-        const text = held.give()
-        if (text && what === 'type') stage.type(at, text)
-      } else if (id === null || performance.now() - from > HELD_MS) held.give()
-      else setTimeout(look, 15)
+      // It has the keyboard; or somebody went elsewhere, or opened another one.
+      if (held === mine && ((at && stage?.paneOf(at) === id) || performance.now() - from > HELD_MS)) held = null
+      const more = mine.keys.give()
+      if (more) keepFor(id, more)
+      if (held === mine) setTimeout(look, 15)
     }
     look()
   }
@@ -309,10 +289,18 @@ export interface Terminals {
   answers(pane: string): boolean
   /** Has it drawn what takes the keys: its prompt box, or a question? Always, for a plain terminal. */
   ready(pane: string): boolean
+  /** An agent's pane, a shell's, or none that is known. */
+  kind(pane: string): 'agent' | 'shell' | null
+  /** Its agent is not running, and a plate says why. */
+  stopped(pane: string): boolean
+  /** Has nothing been drawn in it yet? */
+  blank(pane: string): boolean
   /** Is an agent in front of it? In a plain terminal every ESC is the program's (vim). */
   agent(pane: string): boolean
   /** Send text to the agent as typed there. */
   type(el: Element, text: string): void
+  /** The same, by its id, wherever the keyboard is. */
+  put(pane: string, text: string): void
   /** The pane that has the stage now: where the keyboard goes when the one that had it is gone. */
   active(): string | null
 }
@@ -331,6 +319,15 @@ export function takeFocus(pane: string, focus: () => void, doc: Page = document)
     owed = null
     focus()
   } else if (covered(doc) || boardShut) owed = pane
+}
+
+/** Does this pane's agent ask something on its screen now? The card's HELP says so only seconds later. */
+export const asksNow = (pane: string): boolean => !!stage && !stage.stopped(pane) && stage.answers(pane)
+
+/** A screen of harNES's is about to go, and the keyboard is this new pane's from then on, whoever had it before. */
+export function leaveTo(pane: string): void {
+  keepFor(pane)
+  takeFocus(pane, () => stage?.focus(pane))
 }
 
 /**
@@ -445,7 +442,12 @@ export function watchKeyboard(terminals: Terminals, doc: Document = document): (
     look()
     if (mine && !mine.isConnected) left()
   })
-  seen.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] })
+  seen.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'data-leaving'] })
+
+  const stopKeepers = runKeepers({ ...terminals, here: (id) => pane() === id && !covered(doc) })
+  /** tooEarly, but for a pane with a keeper: that judges every key itself, and loses no letter. */
+  const early = (key: string | null, at: string | null, when: number): boolean =>
+    !(at !== null && keeping(at) && !terminals.stopped(at)) && tooEarly(key, at, when, arrival, terminals)
 
   const arrive = (el: Element | null): void => {
     const p = el && inTerminal(el) ? terminals.paneOf(el) : null
@@ -454,9 +456,9 @@ export function watchKeyboard(terminals: Terminals, doc: Document = document): (
     requestAnimationFrame(() => requestAnimationFrame(() => arrival.drawn(p, performance.now())))
   }
   const onPress = (e: Event): void => {
-    // A press is somebody going elsewhere by themselves: what was kept is not for there, nor for later.
+    // A press is somebody going elsewhere by themselves: what they type now is not for the pane that opened.
     const to = e.target as Element
-    if (held.on && !held.busy && !(inTerminal(to) && terminals.paneOf(to) === terminals.active())) held.give()
+    if (held?.id && !(inTerminal(to) && terminals.paneOf(to) === terminals.active())) held = null
     const p = inTerminal(e.target as Element) ? terminals.paneOf(e.target as Element) : null
     if (p !== null) arrival.touch(p, performance.now())
     pressed = pane()
@@ -469,11 +471,18 @@ export function watchKeyboard(terminals: Terminals, doc: Document = document): (
     owed = terminals.paneOf(e.target as Element) ?? owed
     settle()
   }
+  /** The pane that opened has the keyboard: what was collected for it goes to its keeper before the next letter does. */
+  const arrived = (): void => {
+    if (!held?.id || pane() !== held.id) return
+    keepFor(held.id, held.keys.give())
+    held = null
+  }
   /** The last gate, for what is not a key: a paste, an input method, a dictated word. */
   const onText = (e: Event): void => {
+    arrived()
     if (!inTerminal(e.target as Element)) return
     // A dictated "yes" is an answer as much as a typed one.
-    if (!covered(doc) && !tooEarly(null, terminals.paneOf(e.target as Element), e.timeStamp, arrival, terminals)) return
+    if (!covered(doc) && !early(null, terminals.paneOf(e.target as Element), e.timeStamp)) return
     e.preventDefault()
     e.stopImmediatePropagation()
   }
@@ -491,7 +500,11 @@ export function watchKeyboard(terminals: Terminals, doc: Document = document): (
   /** Before anything else on the page, so no handler acts on what is not its own. */
   const presses = new Presses()
   const onKey = (e: KeyboardEvent): void => {
-    if (!typingInHarnes(doc) && held.takes(e)) {
+    if (e.type === 'keydown') pressedAt(e.timeStamp)
+    arrived()
+    // Part of a composed letter (onCompose): the terminal would read it out of its box.
+    if (held && (e.isComposing || e.keyCode === 229) && inTerminal(e.target as Element)) return e.stopImmediatePropagation()
+    if (!typingInHarnes(doc) && held?.keys.takes(e)) {
       e.preventDefault()
       e.stopImmediatePropagation()
       return
@@ -499,7 +512,7 @@ export function watchKeyboard(terminals: Terminals, doc: Document = document): (
     const at = inTerminal(e.target as Element) ? terminals.paneOf(e.target as Element) : null
     // Before the press is judged: a second ESC is held to what the first one was. ⌘W closes with one of its own, which nobody pressed.
     if (e.type === 'keydown' && !e.repeat && e.isTrusted) arrival.press(e.key, at === null || covered(doc))
-    if (presses.passes(e, inTerminal(e.target as Element), doc, (key) => tooEarly(key, at, e.timeStamp, arrival, terminals))) return
+    if (presses.passes(e, inTerminal(e.target as Element), doc, (key) => early(key, at, e.timeStamp))) return
     e.preventDefault()
     e.stopImmediatePropagation()
   }
@@ -521,6 +534,14 @@ export function watchKeyboard(terminals: Terminals, doc: Document = document): (
   let composing = false
   let fromPress = false
   const onCompose = (e: Event): void => {
+    // A pane is being opened: the letter is that one's, and the terminal it is composed in never hears of it.
+    if (held && inTerminal(e.target as Element)) {
+      e.stopImmediatePropagation()
+      if (e.type !== 'compositionend') return
+      held.keys.add((e as CompositionEvent).data)
+      ;(e.target as HTMLTextAreaElement).value = ''
+      return
+    }
     if (e.type === 'compositionstart') composing = true
     // xterm reads what was composed a moment later, with anything typed right behind it.
     else setTimeout(() => { composing = false }, 0)
@@ -535,7 +556,7 @@ export function watchKeyboard(terminals: Terminals, doc: Document = document): (
     if (ofPress || composing || e.isComposing || e.inputType !== 'insertText' || !e.data || !inTerminal(e.target as Element)) return
     e.preventDefault()
     e.stopImmediatePropagation()
-    if (held.on) return held.add(e.data)
+    if (held) return held.keys.add(e.data)
     terminals.type(e.target as Element, e.data)
   }
   const text = ['paste', 'beforeinput', 'compositionstart'] as const
@@ -552,6 +573,7 @@ export function watchKeyboard(terminals: Terminals, doc: Document = document): (
   look()
   return () => {
     seen.disconnect()
+    stopKeepers()
     setEnds(false)
     for (const k of keys) win.removeEventListener(k, onKey, true)
     win.removeEventListener('blur', onAway)

@@ -65,7 +65,7 @@ describe('buildWorlds', () => {
 
   it('marks live sessions as live and carries their status and merc count', () => {
     const worlds = buildWorlds({
-      sessions: [session({ id: 'a', status: 'needs-you', mercs: [{} as never, {} as never] })],
+      sessions: [session({ id: 'a', status: 'needs-you', mercs: [{ state: 'working' } as never, { state: 'joined' } as never, { state: 'paid' } as never] })],
     })
     const level = worlds[0]!.levels[0]!
     expect(level.live).toBe(true)
@@ -251,5 +251,21 @@ describe('what the map says ENTER does', () => {
   })
   it('START where nothing runs', () => {
     expect(openWords({ projectSlug: 'p', name: 'p', path: '/x/p', levels: [], overflow: 0 })).toEqual({ verb: 'START', says: 'Click or ENTER starts a pane here' })
+  })
+})
+
+describe('the counts are the board\'s own (2026-12-23)', () => {
+  it('a STANDBY pane says so, and counts as open', () => {
+    const [w] = buildWorlds({ sessions: [session({ id: 'a', standby: true }), session({ id: 'b' })] })
+    expect(liveLevels(w!).map((l) => l.standby === true)).toEqual([true, false])
+  })
+  it('mercs are those at work, as the top bar counts them', () => {
+    const [w] = buildWorlds({ sessions: [session({ id: 'a', mercs: Array.from({ length: 32 }, () => ({}) as never), work: { out: 2, commands: 0, busy: 2, byKind: {} } as never })] })
+    expect(w!.levels[0]!.mercs).toBe(2)
+  })
+  it('five panes in one project are five', () => {
+    const [w] = buildWorlds({ sessions: ['a', 'b', 'c', 'd', 'e'].map((id) => session({ id })) })
+    expect(liveLevels(w!)).toHaveLength(5)
+    expect(w!.overflow).toBe(0)
   })
 })

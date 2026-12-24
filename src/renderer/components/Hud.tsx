@@ -25,6 +25,7 @@
 
 import { Part } from './Part'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { CUT_OFF_MANY_SAY, cutOffManyHead, cutOffTurn } from '@core/cutOff'
 import { formatCount, formatUptime } from '@core/hud'
 import { hudLevel, type HudLevel } from '@core/hudFit'
 import type { NeedsEntry } from '@core/partyList'
@@ -102,7 +103,7 @@ function SessionClock({ startedAt, now }: { startedAt: number; now: number }) {
 /**
  * YOUR TURN: how many panes need you, then the one a press opens: the longest
  * waiting, or, standing on one of them already, the one after it. Or
- * ALL CLEAR. It gives no waiting time (the owner, 2026-12-21). It replaced a tile that named the pane
+ * ALL CLEAR. It gives no waiting time. It replaced a tile that named the pane
  * open in the terminal (ON STAGE, then VIEWING): the party list's gold frame
  * already says that, and the owner wanted the bar to say whose turn it is. It
  * also replaced the alert chips at the bar's right end, which named the panes
@@ -121,13 +122,23 @@ export const YOUR_TURN_TITLE = 'Panes waiting on you, longest first. Click or âŒ
 /** What the tile names: a pane, or the quest log's DETACHED rows, which have no slot. */
 export type YourTurnEntry = NeedsEntry<{ slot: number | null; title: string }>
 
-export function YourTurn({ needs, next, onNext }: {
+export function YourTurn({ needs, cutOff = 0, next, onNext }: {
   needs: readonly YourTurnEntry[]
+  /** Cut off together and said in one line over the party (core/cutOff): not in NEEDS YOU, and no ALL CLEAR either. */
+  cutOff?: number
   /** The id of the one a press opens, which is the one it names. Absent: the first. */
   next?: string | null
   onNext?: () => void
 }) {
   const first = needs.find((e) => (e.pane as { id?: string }).id === next) ?? needs[0]
+  if (!first && cutOff > 0) {
+    return (
+      <div className="now yourturn" title={`${cutOffManyHead(cutOff)}. ${CUT_OFF_MANY_SAY}`}>
+        <span className="now-k silk">YOUR TURN</span>
+        <span className="now-v silk">{cutOffTurn(cutOff)}</span>
+      </div>
+    )
+  }
   if (!first) {
     return (
       <div className="now yourturn" title={YOUR_TURN_TITLE}>
@@ -194,6 +205,7 @@ export function Hud({
   systemId,
   sessions,
   needs = [],
+  cutOff = 0,
   next,
   onNext,
   startedAt,
@@ -201,14 +213,19 @@ export function Hud({
   onHome,
   terminals = [],
   onParty,
+  partyWhole = false,
 }: {
   terminals?: Terminal[]
   onParty?: (target: PartyTarget) => void
+  /** The whole party is on the screen already: PARTY is a number then, not a button that would change nothing. */
+  partyWhole?: boolean
   hud: HudData
   systemId: string
   sessions: Session[]
   /** NEEDS YOU, longest wait first: App's list, the one the party list draws. See core/partyList needsYouList. */
   needs?: readonly YourTurnEntry[]
+  /** See YourTurn. */
+  cutOff?: number
   /** The one NEXT opens (App). */
   next?: string | null
   /** NEXT (âŒ˜G): open the longest wait, then the one after. */
@@ -287,7 +304,7 @@ export function Hud({
           subagents, which is the only scope this bar has ever reported, so a
           line of type restating it on every render was decoration. */}
       <div className="zone counts">
-        <Stat label={copy.party} value={hud.party} title="Show all panes in saved order" onClick={onParty && (() => onParty('all'))} />
+        <Stat label={copy.party} value={hud.party} title={partyWhole ? 'Panes and terminals on the board' : 'Show the whole party'} onClick={onParty && !partyWhole ? () => onParty('all') : undefined} />
         {/* AT WORK NOW, every pane: the sum of every card's counter. See
             core/subagents mercTally. The all-time figure it carried in its
             tooltip ("M on this board") counted something no other place did. */}
@@ -313,7 +330,7 @@ export function Hud({
 
       {/* Zone 5 - whose turn it is. */}
       <div className="zone nowzone">
-        <Part name="hud.turn" what="YOUR TURN" as="bit"><YourTurn needs={needs} next={next ?? null} onNext={onNext} /></Part>
+        <Part name="hud.turn" what="YOUR TURN" as="bit"><YourTurn needs={needs} cutOff={cutOff} next={next ?? null} onNext={onNext} /></Part>
       </div>
 
       {/* Zone 6 - WORKING n, a way into the party list's working panes. YOUR

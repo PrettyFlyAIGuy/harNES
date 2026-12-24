@@ -107,12 +107,14 @@ export function createStartProbe(deps: ProbeDeps) {
     const rules = adapter.start
     if (!rules?.probe) return empty(line)
     const parsed = parseStart(line, rules)
-    // A line harNES will not use, or no flags of yours to ask about: the row's own notes cover it.
-    if (parsed.errors.length || parsed.flags.length === 0) return empty(line)
+    // A line harNES will not use: the row's own notes cover it.
+    if (parsed.errors.length) return empty(line)
     const PATH = await deps.path()
-    const command = agentStart(adapter, { claudeStart: '', codexStart: '', [key]: line }, PATH).command
+    const { command, found } = agentStart(adapter, { claudeStart: '', codexStart: '', [key]: line }, PATH)
+    const plain: StartCheck = { ...empty(line), ...(found === null ? {} : { found }) }
     const exe = resolveBinary(command, PATH)
-    if (!exe) return empty(line)
+    // No flags of yours to ask about, or nobody to ask.
+    if (parsed.flags.length === 0 || !exe) return plain
     const stamp = deps.mtime(exe) ?? 0
     const version = await once(`v|${exe}|${stamp}`, async () => plainLines((await deps.run(exe, ['--version'])).stdout)[0] ?? '?')
     const base = `${exe}|${version}`
@@ -130,8 +132,8 @@ export function createStartProbe(deps: ProbeDeps) {
 
     const r = await ask(parsed.flags)
     // NOT AN ANSWER: it could not be run, or took too long. Never red for that.
-    if (r.code === null) return { ...empty(line), notes: [`${bin} took too long to answer, so this line was not checked.`] }
-    if (r.code === -1) return empty(line)
+    if (r.code === null) return { ...plain, notes: [`${bin} took too long to answer, so this line was not checked.`] }
+    if (r.code === -1) return plain
     const verdict = readProbe(r.code, r.stdout, r.stderr)
     if (verdict.error) {
       let suggestion = verdict.tip
@@ -160,7 +162,7 @@ export function createStartProbe(deps: ProbeDeps) {
           if (suggestion) break
         }
       }
-      return { line, error: verdict.error, suggestion, notes: [] }
+      return { ...plain, error: verdict.error, suggestion }
     }
 
     const notes: string[] = [...verdict.warnings]
@@ -172,7 +174,7 @@ export function createStartProbe(deps: ProbeDeps) {
         notes.push(`${n} is not listed in ${bin} --help, and ${bin} does not check.${s ? ` Did you mean ${s}?` : ''}`)
       }
     }
-    return { line, error: null, suggestion: null, notes, probed: true }
+    return { ...plain, notes, probed: true }
   }
 
   return { check }

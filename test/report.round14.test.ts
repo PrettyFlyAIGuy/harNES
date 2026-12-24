@@ -39,6 +39,7 @@ import type { IpcRouter } from '../src/main/ipc/router'
 import type { Pane } from '../src/main/panes'
 import { UNREAD, askedCutText, askedFolds, followPending, reportNone, settledReport, sweepPicks, whoOf } from '../src/renderer/components/QuestRail'
 import { makePane } from './helpers/pane'
+import { clearDir } from './helpers/clearDir'
 
 const SESSION = '14141414-0000-4000-8000-000000000001'
 const SLUG = '-w-r14-report'
@@ -57,10 +58,9 @@ beforeEach(() => {
   fs.mkdirSync(sub, { recursive: true })
   fs.writeFileSync(path.join(root, SLUG, `${SESSION}.jsonl`), J([{ type: 'user', timestamp: at(0), uuid: 'u0', message: { role: 'user', content: '[text:10]' } }]))
 })
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers()
-  // A watcher let go as the test ended may still be writing its last file.
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+  await clearDir(profile)
 })
 
 const prompt = (uuid: string, text = 'Placeholder task') => ({ type: 'user', timestamp: at(100), uuid, message: { role: 'user', content: text } })

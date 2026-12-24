@@ -60,6 +60,66 @@ export function parentDir(path: string, home = '/Users'): string {
   return parent
 }
 
+/** Where a folder is, in the parts a line needs: another drive by its name, home as ~. */
+export interface Place {
+  /** The drive's name, for a folder that is not on the Mac's own. */
+  drive: string | null
+  /** The folders on the way, with the slash after them: `~/projects-fern/`. */
+  way: string
+  name: string
+}
+
+export function placeOf(path: string): Place {
+  const clean = (path ?? '').replace(/\/+$/, '')
+  const vol = /^\/Volumes\/([^/]+)(?:\/(.*))?$/.exec(clean)
+  if (vol && !vol[2]) return { drive: vol[1]!, way: '', name: '' }
+  // /Users/Shared is nobody's home.
+  const short = vol ? vol[2]! : clean.replace(/^\/Users\/(?!Shared(?:\/|$))[^/]+(?=\/|$)/, '~')
+  const cut = short.lastIndexOf('/')
+  return { drive: vol ? vol[1]! : null, way: short.slice(0, cut + 1), name: short.slice(cut + 1) }
+}
+
+/** What stands on a cartridge that its name alone does not tell apart. */
+export interface PlaceTag {
+  text: string
+  /** The drive's name, not a folder's. */
+  drive: boolean
+}
+
+/**
+ * ONLY WHERE IT MATTERS: the drive on a cartridge from another one, and the
+ * folder where one drive has the same name twice. Every cartridge had its
+ * folder once, cut to "projects-kett…", and it told nobody anything.
+ */
+export function placeTags(paths: readonly string[]): Map<string, PlaceTag> {
+  const same = new Map<string, string[]>()
+  for (const p of paths) {
+    const key = projectName(p).toLowerCase()
+    same.set(key, [...(same.get(key) ?? []), p])
+  }
+  const out = new Map<string, PlaceTag>()
+  for (const group of same.values()) {
+    for (const p of group) {
+      const { drive, way } = placeOf(p)
+      // Two of a name on one drive: its name would not tell them apart.
+      const twins = group.filter((q) => q !== p && placeOf(q).drive === drive)
+      if (drive !== null && twins.length === 0) {
+        out.set(p, { text: drive, drive: true })
+        continue
+      }
+      // One on the Mac's own drive whose twin is on another: the twin's tag tells them apart.
+      if (twins.length === 0) continue
+      // The nearest folder that is not the same for its twins: usually the parent.
+      const folders = (w: string): string[] => w.split('/').filter(Boolean).reverse()
+      const mine = folders(way)
+      const others = twins.map((q) => folders(placeOf(q).way))
+      const at = mine.findIndex((f, i) => others.every((o) => o[i] !== f))
+      out.set(p, { text: mine[Math.max(at, 0)] ?? '/', drive: false })
+    }
+  }
+  return out
+}
+
 export function sortProjects<T extends ProjectLike>(list: T[], sort: ProjectSort): T[] {
   const out = [...(list ?? [])]
   switch (sort) {
@@ -132,7 +192,19 @@ const LABEL_COLORS = [
  * identical shells. Returns a 4x4 grid of colour-or-null cells.
  */
 export function labelArt(path: string): (string | null)[] {
-  const seed = hash(path ?? '')
+  // Some paths came out all dark, and one in twelve with a cell or two (2026-12-23).
+  // Those are drawn again from another seed; the rest stay as they always were.
+  for (let n = 0; n < 40; n++) {
+    const cells = artOf(path, hash(n === 0 ? (path ?? '') : `${path}#${n}`))
+    if (cells.filter(Boolean).length >= MIN_LIT) return cells
+  }
+  return artOf(path, 0).map((_, i) => (i % 5 === 0 ? labelColor(path) : null))
+}
+
+/** Fewer lit cells than this read as a fault, not as a picture. No more than that: people know their cartridges by them. */
+export const MIN_LIT = 3
+
+function artOf(path: string, seed: number): (string | null)[] {
   const palette = [labelColor(path), LABEL_COLORS[(seed + 3) % LABEL_COLORS.length]!, '#f8f8f8', '#bcbcbc']
   const cells: (string | null)[] = []
   for (let i = 0; i < 16; i++) {
@@ -424,8 +496,9 @@ export class LoadChoices {
  * Who has the keyboard. `input` is a text box, `control` a focused button that
  * is not a cartridge (a sort, an account, a corner box), `shelf` is the tray.
  * `clicked` is a control that has the focus only because it was just clicked.
+ * `empty` is the find box with nothing typed: it has the letters, the shelf has the arrows.
  */
-export type ShelfFocus = 'shelf' | 'input' | 'control' | 'clicked'
+export type ShelfFocus = 'shelf' | 'input' | 'empty' | 'control' | 'clicked'
 
 export type ShelfKeyAction =
   | 'next' | 'prev' | 'enter' | 'activate' | 'escape' | 'mark' | 'hide'
@@ -448,16 +521,18 @@ export function shelfKey(
   // ⌘ only: a ⌃ key means nothing here, and is not the plain letter either.
   const chord = e.metaKey && !e.ctrlKey
   const plain = !e.metaKey && !e.ctrlKey && !e.altKey
+  const typing = focus === 'input' || focus === 'empty'
   if (chord && (e.key === 't' || e.key === 'T')) return 'terminal'
-  if (chord && (e.key === 'a' || e.key === 'A')) return focus === 'input' ? null : 'mark-all'
+  if (chord && (e.key === 'a' || e.key === 'A')) return typing ? null : 'mark-all'
   if (e.key === 'Escape') return 'escape'
   if (!plain) return null
-  // In the search box ← → ↑ move the text's own caret; ↓ goes down to the shelf.
+  // In text ← → ↑ move its own caret; ↓ goes down to the shelf. With no text there is no caret to move, and every
+  // arrow moves the cartridges, as the shelf's head says: right after ⌘N it is the find box that has the keyboard.
   if (focus === 'input' && e.key.startsWith('Arrow')) return e.key === 'ArrowDown' ? 'enter' : null
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') return 'next'
   if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') return 'prev'
   if (e.key === 'Enter') return focus === 'control' ? null : 'activate'
-  if (focus === 'input') return null
+  if (typing) return null
   if (e.key === ' ') return focus === 'control' || focus === 'clicked' ? null : 'mark'
   if (e.key === 'Backspace' || e.key === 'Delete') return 'hide'
   if (e.key === 's' || e.key === 'S') return 'sort'
@@ -512,7 +587,7 @@ export const CAPTION_LINES = 2
  * selection outlines around them looked misaligned.
  *
  * So the only place a name may break is a place the NAME breaks - a dash, a
- * dot, an underscore, a slash. `blog.fern.example` has two such places and
+ * dot, an underscore, a slash, a space. `blog.fern.example` has two such places and
  * uses one; `fernsong-paper-kites` has two and uses one. A word with none and
  * no room is truncated with an ellipsis instead, on one clean line: losing the
  * tail of a long name costs less than splitting it into nonsense, and the full
@@ -531,7 +606,7 @@ export function captionLines(
   const clip = (word: string) => (word.length > cols ? `${word.slice(0, cols - 1)}\u2026` : word)
   // Separators stay ATTACHED to the token they follow, so a line ends with the
   // dash or dot that explains why it ended there.
-  const tokens = (name.match(/[^-._/]*[-._/]+|[^-._/]+/g) ?? []).filter(Boolean)
+  const tokens = (name.match(/[^-._/ ]*[-._/ ]+|[^-._/ ]+/g) ?? []).filter(Boolean)
   const lines: string[] = []
   let line = ''
   for (const token of tokens) {

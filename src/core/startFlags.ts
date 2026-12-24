@@ -44,13 +44,13 @@ export interface AccessReading {
 }
 
 export interface AccessView {
-  /** Plain words, lower case, for a sentence: "no approval prompts, no sandbox". */
+  /** Plain words, lower case, for a sentence: "permission prompts off, sandbox off". */
   text: string
   /** More access than the agent's own default: amber in CONFIG, a badge on the card. */
   elevated: boolean
   /** The card's word for it, or null when nothing is worth a badge. */
   badge: string | null
-  /** What new panes do, to follow "new Codex panes": "run with no approval prompts and no sandbox". */
+  /** What new panes do, to follow "new Codex panes": "run with permission prompts and sandbox off". */
   phrase: string
 }
 
@@ -66,14 +66,14 @@ const CLAUDE_MODES: Record<string, [string, string]> = {
 }
 
 const CODEX_APPROVALS: Record<string, [string, string]> = {
-  never: ['no approval prompts', 'run with no approval prompts'],
-  'on-request': ['asks for approval when needed', 'ask for approval when needed'],
+  never: ['permission prompts off', 'run with permission prompts off'],
+  'on-request': ['asks for permission when needed', 'ask for permission when needed'],
   untrusted: ['asks before untrusted commands', 'ask before untrusted commands'],
   'on-failure': ['asks when a command fails', 'ask when a command fails'],
 }
 
 const CODEX_SANDBOXES: Record<string, [string, string]> = {
-  'danger-full-access': ['no sandbox', 'run with no sandbox'],
+  'danger-full-access': ['sandbox off', 'run with the sandbox off'],
   'workspace-write': ['sandboxed to the workspace', 'are sandboxed to the workspace'],
   'read-only': ['read-only sandbox', 'run in a read-only sandbox'],
 }
@@ -87,14 +87,16 @@ export function describeAccess(a: AccessReading | null | undefined): AccessView 
     return { text, phrase, elevated, badge: elevated ? 'NO PROMPTS' : null }
   }
   if (!a.approval && !a.sandbox) return null
-  const ap = a.approval ? CODEX_APPROVALS[a.approval] ?? [`approvals ${a.approval}`, `run with approvals ${a.approval}`] : null
+  const ap = a.approval ? CODEX_APPROVALS[a.approval] ?? [`permission prompts ${a.approval}`, `run with permission prompts ${a.approval}`] : null
   const sb = a.sandbox ? CODEX_SANDBOXES[a.sandbox] ?? [`sandbox ${a.sandbox}`, `run with sandbox ${a.sandbox}`] : null
   const noPrompts = a.approval === 'never' && a.sandbox !== 'read-only'
   const noSandbox = a.sandbox === 'danger-full-access'
   const text = [ap?.[0], sb?.[0]].filter(Boolean).join(', ')
-  // "run with no approval prompts and no sandbox", not "run with ... and run with ...".
-  const phrase = ap && sb && ap[1].startsWith('run with ') && sb[1].startsWith('run with ')
-    ? `${ap[1]} and ${sb[1].slice('run with '.length)}`
+  // WHAT IS OFF IS WHAT IS SAID, in the words Claude's line has. What is still on
+  // (a sandbox under no prompts) is in `text`, for the card.
+  const phrase = noPrompts && noSandbox ? 'run with permission prompts and sandbox off'
+    : noPrompts ? CODEX_APPROVALS['never']![1]
+    : noSandbox ? CODEX_SANDBOXES['danger-full-access']![1]
     : [ap?.[1], sb?.[1]].filter(Boolean).join(' and ')
   return { text, phrase, elevated: noPrompts || noSandbox, badge: noPrompts ? 'NO PROMPTS' : noSandbox ? 'NO SANDBOX' : null }
 }
@@ -139,6 +141,8 @@ export interface StartObservation {
   line: string
   /** What its record says. Only launches that have reported one are sent. */
   access: AccessReading | null
+  /** Seen in an earlier run of harNES, and by no pane of this one yet. */
+  before?: boolean
 }
 
 /** A launch whose agent quit as it started. */
@@ -168,6 +172,37 @@ export interface StartLine {
 /** Two spellings of one line: the same words, whatever the spacing. */
 export const sameLine = (a: string, b: string) => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ')
 
+/** Of these launches (newest first), one in the mode most of them ran with; on a tie, the newest. */
+export function usualOf(list: readonly StartObservation[]): StartObservation | null {
+  const text = (o: StartObservation): string => describeAccess(o.access)?.text ?? ''
+  const count = new Map<string, number>()
+  for (const o of list) count.set(text(o), (count.get(text(o)) ?? 0) + 1)
+  return list.reduce<StartObservation | null>((best, o) => (!best || count.get(text(o))! > count.get(text(best))! ? o : best), null)
+}
+
+/** By agent: a line, and what a pane started on it was seen to run with. Saved with the board. */
+export type StartSeen = Record<string, { line: string; access: AccessReading }>
+
+/** What a saved board says of it: anything unclear is left out, never guessed. */
+export function cleanStartSeen(v: unknown): StartSeen {
+  const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null)
+  const word = (x: unknown): string | null => (typeof x === 'string' && /^[\w-]{1,40}$/.test(x) ? x : null)
+  const out: StartSeen = {}
+  for (const id of ['claude', 'codex']) {
+    const e = obj(obj(v)?.[id])
+    const a = obj(e?.['access'])
+    const line = e?.['line']
+    if (!a || typeof line !== 'string' || line.length > 1000) continue
+    const access: AccessReading = {}
+    for (const k of ['mode', 'approval', 'sandbox'] as const) {
+      const w = word(a[k])
+      if (w) access[k] = w
+    }
+    if (describeAccess(access)) out[id] = { line, access }
+  }
+  return out
+}
+
 /**
  * IS MY START LINE WORKING? One line, for the row, from the panes started on
  * the line as it stands now (newest first) that have reported a mode. No pane
@@ -183,15 +218,14 @@ export function observedLine(list: readonly StartObservation[] | null | undefine
     .map((o) => ({ o, view: describeAccess(o.access) }))
     .filter((x): x is { o: StartObservation; view: AccessView } => x.view !== null)
   if (seen.length === 0) return null
-  // The mode most panes on this line ran with; on a tie, the newest pane's.
-  const count = new Map<string, number>()
-  for (const x of seen) count.set(x.view.text, (count.get(x.view.text) ?? 0) + 1)
-  const usual = seen.reduce((best, x) => ((count.get(x.view.text) ?? 0) > (count.get(best.view.text) ?? 0) ? x : best), seen[0]!)
+  const usualO = usualOf(seen.map((x) => x.o))!
+  const usual = seen.find((x) => x.o === usualO)!
   const odd = seen.find((x) => x.view.text !== usual.view.text)
   if (odd) {
     return { text: `P${odd.o.slot} ${odd.o.agentLabel} recorded a different mode (${odd.view.text}), which this line does not explain.`, tone: 'amber' }
   }
-  return { text: `\u2713 Working: new ${agent} panes ${usual.view.phrase}.`, tone: usual.view.elevated ? 'amber' : 'neutral' }
+  // An earlier run's word is no more than that: the agent's own settings may have changed since.
+  return { text: `\u2713 ${usual.o.before ? 'Worked last time' : 'Working'}: new ${agent} panes ${usual.view.phrase}.`, tone: usual.view.elevated ? 'amber' : 'neutral' }
 }
 
 /** The startup error, for the row. Red: the agent refused to start. */
@@ -352,12 +386,24 @@ export interface StartCheck {
    * that was never checked is never shown as accepted.
    */
   probed?: boolean
+  /** The line's own program was found (main/startCheck agentStart). False: harNES starts the agent's own instead, and that is what was asked. */
+  found?: boolean
+}
+
+/** The agent will not take this line now, whatever an earlier start on it showed. */
+export const refuses = (check: StartCheck | null | undefined, current: string): boolean => !!check?.error && sameLine(check.line, current)
+
+/** observedLine, unless the agent is gone or refuses the line now: what an earlier start showed says nothing then. `found` false: its program is not there, so what panes run with is said, with no tick. */
+export function observedNow(list: readonly StartObservation[] | null | undefined, current: string, agent: string, now: { missing: boolean; check: StartCheck | null | undefined; found?: boolean | null }): StartLine | null {
+  const seen = now.missing || refuses(now.check, current) ? null : observedLine(list, current, agent)
+  return seen && now.found === false ? { ...seen, text: seen.text.replace(/^\u2713 [^:]+: new /, 'New ') } : seen
 }
 
 /**
  * The row's lines for a check. A pass reads "accepts this line" (not "works":
  * Claude accepts flags it has never heard of) until a pane started on it has
- * reported, when the observed line takes over (`observed`).
+ * reported, when the observed line takes over (`observed`). None when the
+ * line's program is not there: harNES starts another one than the line says.
  */
 export function checkLines(check: StartCheck | null | undefined, current: string, agent: string, observed = false): StartLine[] {
   if (!check || !sameLine(check.line, current)) return []
@@ -368,7 +414,7 @@ export function checkLines(check: StartCheck | null | undefined, current: string
     out.push({ text: `${agent} will not start with this line: ${said}.${hint}`.replace(/\.\./g, '.'), tone: 'red' })
     return out
   }
-  if (check.probed && !observed) out.push({ text: `\u2713 ${agent} accepts this line.`, tone: 'neutral' })
+  if (check.probed && !observed && check.found !== false) out.push({ text: `\u2713 ${agent} accepts this line. A new pane shows what it allows.`, tone: 'neutral' })
   for (const n of check.notes) out.push({ text: n, tone: 'amber' })
   return out
 }

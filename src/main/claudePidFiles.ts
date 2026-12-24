@@ -113,6 +113,9 @@ async function readDirFiles(dir: string, deps: PidFileDeps): Promise<DirFiles> {
   return { files: read.filter((f): f is LiveFile => f !== null), unread }
 }
 
+/** The sessions of living Claude Code processes in one login's folder, whoever started them. */
+export const livePidFiles = (dir: string): Promise<DirFiles> => readDirFiles(dir, { processParents: async () => null, ptyPid: () => null })
+
 /**
  * Every given pane's pid-file state, keyed by pane id. A pane missing from the
  * map, or mapped to null, has no readable file: the screen decides for it.

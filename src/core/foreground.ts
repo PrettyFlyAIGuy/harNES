@@ -108,6 +108,51 @@ export function agentInForeground(
   return null
 }
 
+/** What makes a command of these agents a job or a chore and not a chat: `codex exec`, `claude -p`, a login, an update. */
+const NOT_A_CHAT: Readonly<Record<string, ReadonlySet<string>>> = {
+  claude: new Set(['-p', '--print', '-v', '--version', '-h', '--help', 'accept-program', 'agents', 'auth', 'auto-mode', 'config', 'doctor', 'gateway', 'import', 'install', 'kill', 'logs', 'mcp', 'plugin', 'plugins', 'purge', 'respawn', 'rm', 'setup-token', 'stop', 'ultrareview', 'update', 'upgrade']),
+  codex: new Set(['-V', '--version', '-h', '--help', 'a', 'app', 'app-server', 'apply', 'archive', 'completion', 'debug', 'delete', 'doctor', 'e', 'exec', 'exec-server', 'execpolicy', 'features', 'help', 'login', 'logout', 'mcp', 'mcp-server', 'plugin', 'queue', 'remote-control', 'review', 'sandbox', 'unarchive', 'update']),
+}
+
+/**
+ * IS EVERY ONE OF THIS AGENT'S FOREGROUND COMMANDS A JOB RATHER THAN A CHAT?
+ * Such a terminal is not saved as a pane to open again. Its flags are read up to
+ * the first word that is neither a flag nor could be a flag's value; from there
+ * on it is a prompt.
+ */
+export function isAgentJob(commandLines: readonly string[], agent: string): boolean {
+  const jobs = NOT_A_CHAT[agent]
+  const mine = commandLines.filter((line) => agentInForeground([line], [{ id: agent, command: agent }]) !== null)
+  return !!jobs && mine.length > 0 && mine.every((line) => {
+    const tokens = line.trim().split(/\s+/)
+    // Past the program, and past the script a runtime was given.
+    let i = 1
+    if (INTERPRETERS.has(nameOf(tokens[0]!))) {
+      while (tokens[i]?.startsWith('-')) i++
+      i++
+    }
+    for (let afterFlag = false; i < tokens.length; i++) {
+      const t = tokens[i]!
+      if (jobs.has(t)) return true
+      if (!t.startsWith('-') && !afterFlag) return false
+      afterFlag = t.startsWith('-') && !t.includes('=')
+    }
+    return false
+  })
+}
+
+/** Flags whose next word is their value for certain. */
+const TAKES_VALUE = /^(?:--(?:model|permission-mode|resume|session-id|sandbox|ask-for-approval|profile|config|cd)|-m)$/
+
+/** Was the agent asked something as it was started, `claude "fix it"`? A word that could be a flag's value or a prompt counts as one. */
+export const askedOnLine = (commandLines: readonly string[], agent: string): boolean => commandLines.some((line) => {
+  if (agentInForeground([line], [{ id: agent, command: agent }]) === null) return false
+  const tokens = line.trim().split(/\s+/)
+  let i = 1
+  if (INTERPRETERS.has(nameOf(tokens[0]!))) i = tokens.findIndex((t, n) => n > 0 && !t.startsWith('-')) + 1
+  return tokens.slice(i).some((t, n, args) => !t.startsWith('-') && !TAKES_VALUE.test(args[n - 1] ?? ''))
+})
+
 /**
  * The working directory of each process, from `lsof -Fpn` output.
  *

@@ -133,7 +133,7 @@ describe('one merc-count rule, everywhere', () => {
 
   it('the band done line counts what the quest panel DONE counts, Codex included; tokens are the Claude ones', () => {
     const html = rail('p19')
-    expect(html).toContain('title="6 done: 4 Claude, 2 Codex. 33K tokens is the Claude ones; the Codex ones report none. Show them in the quest log.">6 done\u200333K TOK ▸</button>')
+    expect(html).toContain('title="6 done: 4 Claude, 2 Codex. 33K tokens is the Claude ones; the Codex ones report none.">6 done\u200333K TOK</span>')
   })
 
   // 2026-12-21 (the always-active log): no OUT/DONE title, no DONE heading, no legend. The head's two

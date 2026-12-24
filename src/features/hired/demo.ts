@@ -14,7 +14,7 @@ export const DEMO_HIRED_PANE = 'demo-8'
  */
 export function demoJobs(now: number): HiredView {
   const min = 60_000
-  const base = { paneId: DEMO_HIRED_PANE, route: 'output' as const, model: 'gpt-5-codex', provider: 'openai', file: '' }
+  const base = { paneId: DEMO_HIRED_PANE, route: 'output' as const, model: 'gpt-6.2-sol', provider: 'openai', file: '' }
   return {
     [DEMO_HIRED_PANE]: [
       {
@@ -78,7 +78,7 @@ export const DEMO_READING_PANE = 'demo-5'
 export function questStateJobs(now: number): { jobs: HiredView; totals: Record<string, HiredTotal> } {
   const min = 60_000
   const jobs = demoJobs(now)
-  const base = { paneId: DEMO_HIRED_PANE, route: 'output' as const, model: 'gpt-5-codex', provider: 'openai', file: '', effort: 'medium' }
+  const base = { paneId: DEMO_HIRED_PANE, route: 'output' as const, model: 'gpt-6.2-sol', provider: 'openai', file: '', effort: 'medium' }
   jobs[DEMO_HIRED_PANE]!.push(
     {
       ...base,

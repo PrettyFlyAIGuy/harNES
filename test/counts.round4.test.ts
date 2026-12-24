@@ -12,7 +12,7 @@
 import { describe, it, expect } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { QuestRail, paneMercLists, READING_HISTORY } from '../src/renderer/components/QuestRail'
+import { QuestRail, paneMercLists, READING_CHATS } from '../src/renderer/components/QuestRail'
 import type { QuestCamp } from '../src/renderer/feature'
 import type { Mercenary, Session } from '@shared/types'
 import { DEMO_PANES } from '../src/main/demo'
@@ -77,7 +77,7 @@ function checkPane(b: Board, s: Session): void {
   expect(html).not.toContain('qgroup-sum')
   expect(html).not.toContain('qgroup-out')
   expect(html).not.toMatch(/IN ALL|RECORDED/)
-  if (s.readingHistory === true) expect(html).toContain(`P${s.slot} ${READING_HISTORY}`)
+  if (s.readingHistory === true) expect(html).toContain(READING_CHATS)
   expect(html).not.toContain('·')
   // The card's badge: the busy mercs among the journal's AT WORK rows (commands are not mercs).
   const journal = questJournal(lists)

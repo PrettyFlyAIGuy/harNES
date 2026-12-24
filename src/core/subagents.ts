@@ -302,7 +302,7 @@ export const callKey = (toolUseId: string): string => `call:${toolUseId}`
 export function isParentRecordLine(line: string): boolean {
   return line.includes('<task-notification>') || line.includes('idle_notification') || line.includes('shutdown_')
     || (line.includes('"toolUseResult"') && line.includes('"agentId"')) || line.includes('"SendMessage"')
-    || line.includes(DIED_WAITED_FOR) || line.includes('in_process_teammate') || (line.includes('"tool_use"') && (line.includes('"Agent"') || line.includes('"TaskStop"')))
+    || line.includes(DIED_WAITED_FOR) || line.includes('"inlineHandback"') || line.includes('in_process_teammate') || (line.includes('"tool_use"') && (line.includes('"Agent"') || line.includes('"TaskStop"')))
 }
 
 /** Where a SendMessage is addressed, as a ParentFacts.sends key: the helper's key for an id, else `name:<name>`. */
@@ -487,7 +487,7 @@ export function parentRecords(line: string): ParentLineRecords {
     return { notices: noticesInEnvelope(text, timeOf(e['sentAtMs']) ?? rowAt, 'delivery', rowAt), launch: null, team: [] }
   }
   if (type !== 'user') return NO_RECORDS
-  const died = diedWaitedFor(e)
+  const died = diedWaitedFor(e) ?? inlineReport(e)
   if (died) return { notices: [died], launch: null, team: [] }
   const result = e['toolUseResult']
   if (result && typeof result === 'object' && !Array.isArray(result)) {
@@ -529,7 +529,7 @@ export function parentRecords(line: string): ParentLineRecords {
  */
 export function foregroundResult(e: Record<string, unknown>): HelperNotice | null {
   if (e['type'] !== 'user') return null
-  const died = diedWaitedFor(e)
+  const died = diedWaitedFor(e) ?? inlineReport(e)
   if (died) return died
   const r = e['toolUseResult']
   if (!r || typeof r !== 'object' || Array.isArray(r)) return null
@@ -556,6 +556,22 @@ function diedWaitedFor(e: Record<string, unknown>): HelperNotice | null {
     return { key: callKey(b['tool_use_id']), toolUseId: b['tool_use_id'], status: 'failed', at, event: `result:${b['tool_use_id']}`, outputFile: null, via: 'result', deliveredAt: at }
   }
   return null
+}
+
+/**
+ * A HELPER CONTINUED WITH A SENDMESSAGE THAT WAITED FOR IT (2026-12-23): its report is
+ * inside that call's answer (`inlineHandback`), which names the helper (`pin.id`); no notice follows. Its end, and its
+ * delivery at once. Read by nobody, such a helper asked for the owner though its agent had the report.
+ */
+function inlineReport(e: Record<string, unknown>): HelperNotice | null {
+  const r = e['toolUseResult'] as Record<string, unknown> | null
+  if (!r || typeof r !== 'object' || r['success'] !== true || !r['inlineHandback'] || typeof r['inlineHandback'] !== 'object') return null
+  const id = (r['pin'] as Record<string, unknown> | undefined)?.['id']
+  const key = typeof id === 'string' ? agentKey(id) : null
+  const call = resultCall(e)
+  if (!key || !call) return null
+  const at = timeOf(e['timestamp'])
+  return { key, toolUseId: call, status: 'completed', at, event: `result:${call}`, outputFile: null, via: 'result', deliveredAt: at }
 }
 
 /** The Agent calls in one assistant row, by the description each gave, and the TaskStop calls, by whom each names. */
@@ -652,6 +668,29 @@ export interface ParentFacts {
   teamByLaunch?: Record<string, { idle: TeamEvent | null; shutdown: TeamEvent | null }>
   /** Agent calls not answered yet, by id: their descriptions. */
   asked?: Record<string, string>
+  /**
+   * EVERY TIME A HELPER WAS STOPPED on its lead's side, by helper key (2026-12-23), the latest STOPS_MAX. A stopped helper
+   * can be woken again, and its record then says only that it works: what it had running went with the stop all the same.
+   */
+  stops?: Record<string, number[]>
+}
+
+const STOPS_MAX = 20
+function noteStop(facts: ParentFacts, key: string, at: number | null): boolean {
+  if (at === null || facts.stops?.[key]?.includes(at)) return false
+  const stops = (facts.stops ??= {})
+  stops[key] = [...(stops[key] ?? []), at].sort((a, b) => a - b).slice(-STOPS_MAX)
+  return true
+}
+
+/** When each helper of this session was stopped, as far as its parent's transcript says; the newest stop also from facts saved before `stops`. */
+export function helperStops(facts: ParentFacts): Map<string, number[]> {
+  const out = new Map(Object.entries(facts.stops ?? {}).map(([k, v]) => [k, [...v]]))
+  for (const [k, t] of Object.entries(facts.teamByLaunch ?? {})) {
+    const at = t.shutdown?.at
+    if (typeof at === 'number' && !out.get(k)?.includes(at)) out.set(k, [...(out.get(k) ?? []), at])
+  }
+  return out
 }
 
 export function emptyParentFacts(): ParentFacts {
@@ -862,6 +901,7 @@ export function foldParentRecords(facts: ParentFacts, rec: ParentLineRecords): b
       }
     }
   }
+  for (const n of rec.notices) if ((n.status === 'killed' || n.status === 'stopped') && !n.orphan && noteStop(facts, n.key, n.at)) changed = true
   for (const n of rec.notices) {
     const was = facts.notices[n.key]
     if (was && was.event === n.event) {
@@ -897,6 +937,7 @@ export function foldParentRecords(facts: ParentFacts, rec: ParentLineRecords): b
     const mine = stoppedMate(facts, stop)
     if (stop.call) delete facts.asked?.[stop.call]
     if (mine) {
+      if (noteStop(facts, mine.key, stop.at)) changed = true
       const slots = (facts.teamByLaunch ??= {})
       const slot = slots[mine.key] ?? { idle: null, shutdown: null }
       if (slot.shutdown?.event !== stop.event) {
@@ -948,6 +989,7 @@ export function foldParentRecords(facts: ParentFacts, rec: ParentLineRecords): b
     if (fold(facts.team, t.name, t)) changed = true
     const owner = facts.teamByLaunch ? launchOfName(facts, t.name, t.at) : null
     if (owner && fold(facts.teamByLaunch!, owner, t)) changed = true
+    if (owner && t.kind === 'shutdown' && noteStop(facts, owner, t.at)) changed = true
   }
   return changed
 }
@@ -987,6 +1029,7 @@ export function isParentFacts(x: unknown): x is ParentFacts {
   if (f['sendLog'] !== undefined && (!obj(f['sendLog']) || !Object.values(f['sendLog']).every((l) => Array.isArray(l) && l.every((x) => timed(x) && typeof (x as Record<string, unknown>)['id'] === 'string')))) return false
   if (f['nameLaunches'] !== undefined && (!obj(f['nameLaunches']) || !Object.values(f['nameLaunches']).every((l) => Array.isArray(l) && l.every((x) => timed(x) && typeof (x as Record<string, unknown>)['key'] === 'string')))) return false
   if (f['asked'] !== undefined && (!obj(f['asked']) || !Object.values(f['asked']).every((x) => typeof x === 'string'))) return false
+  if (f['stops'] !== undefined && (!obj(f['stops']) || !Object.values(f['stops']).every((l) => Array.isArray(l) && l.every((x) => typeof x === 'number')))) return false
   if (f['noticesByCall'] !== undefined && (!obj(f['noticesByCall']) || !Object.values(f['noticesByCall']).every((c) => obj(c) && Object.values(c).every(isNotice)))) return false
   if (f['teamByLaunch'] !== undefined && (!obj(f['teamByLaunch']) || !Object.values(f['teamByLaunch']).every((s) => obj(s) && isTeamEvent(s['idle'] ?? null) && isTeamEvent(s['shutdown'] ?? null)))) return false
   return Object.values(f['notices']).every(isNotice)
@@ -2433,7 +2476,7 @@ export function doneLineTitle(t: MercTally): string {
             : '.'
         }`
       : ''
-  return `${head}${tok} Show them in the quest log.`
+  return `${head}${tok}`
 }
 
 /** One heading in the quest log, and the quests under it. */

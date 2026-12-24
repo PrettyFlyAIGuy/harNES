@@ -62,8 +62,11 @@ export const QUIT_GRACE_MS = 60_000
 export const MONITOR_LATE_MS = 10 * 60_000
 /** How many Bash calls are remembered while waiting to hear whether they went to the background. */
 const PENDING_MAX = 512
-/** How many notices for not-yet-known shells a book keeps. */
-const UNPLACED_MAX = 2000
+/**
+ * How many notices for not-yet-known shells a book keeps. A session's own chat is read before most of its helpers'
+ * (main readTrack), so all of their notices wait here for the launches: 2,624 in the owner's biggest chat (2026-12-23).
+ */
+const UNPLACED_MAX = 20_000
 /** How many ended shells a book remembers by id, so a replayed launch cannot bring one back. */
 const ENDED_MAX = 20_000
 
@@ -246,7 +249,10 @@ export interface ShellRecord {
   session?: string
 }
 
-/** A Bash call waiting for its answer, or a foreground one answered. `kill`: it runs a kill, for this launcher (`helper`, null the pane's own agent). */
+/**
+ * A Bash call waiting for its answer, or a foreground one answered. `kill`: it runs a kill, for this launcher (`helper`,
+ * null the pane's own agent). `task`: that call went to the background, so its answer is not its end; the task's is.
+ */
 export interface PendingCall {
   description: string
   command: string
@@ -255,6 +261,7 @@ export interface PendingCall {
   answeredAt?: number | null
   kill?: boolean
   helper?: string | null
+  task?: string
 }
 
 /** Did this answered kill call run? A refused or cancelled call stopped nothing; one that ended with an error code did run. */
@@ -647,6 +654,9 @@ export function killNames(command: string, s: Pick<ShellRecord, 'command' | 'pro
 // 4: the command must be the kill's own target, not something its line mentions.
 export const KILL_RULE = 4
 
+/** How long after a kill call went to the background it is still taken for the one that ended a command it names, its own end not on record. */
+const KILL_TASK_MS = 10 * 60_000
+
 /** Claude Code stamps an end just after the process went: a kill answered this shortly before the stamp was still open at the end. */
 const KILL_SLACK_MS = 1_000
 
@@ -666,7 +676,10 @@ function settleKills(book: ShellBook, only?: ShellRecord): boolean {
     if ((s.agentKill && !s.killOld) || s.kind !== 'shell' || n?.status !== 'failed' || n.at === null || !TERMINATED.has(n.exitCode)) continue
     for (const p of book.pending.values()) {
       if (!p.kill || p.at === null || p.answeredAt == null || (p.helper ?? null) !== s.helper) continue
-      if (p.at > n.at || p.answeredAt + KILL_SLACK_MS < n.at || !killNames(p.command, s)) continue
+      // SENT TO THE BACKGROUND, at once or after a while (2026-12-23): its kill may come any time until it ends.
+      const own = p.task === undefined ? undefined : book.shells.get(p.task)
+      const until = p.task === undefined ? p.answeredAt : Math.max(p.answeredAt, own?.notice?.at ?? p.answeredAt + KILL_TASK_MS)
+      if (p.at > n.at || until + KILL_SLACK_MS < n.at || !killNames(p.command, s)) continue
       s.agentKill = true
       delete s.killOld
       changed = true
@@ -823,7 +836,9 @@ export function absorb(book: ShellBook, line: string, src: LineSource = {}): boo
       const result = Array.isArray(msg['content']) ? msg['content'].map(rec).find((b) => b['type'] === 'tool_result') : undefined
       const toolUseId = str(result?.['tool_use_id']) ?? ''
       const launch = book.pending.get(toolUseId)
-      book.pending.delete(toolUseId)
+      // A kill it runs is not over with this answer: kept, and marked with the task it goes on as (settleKills).
+      if (launch?.kill) launch.task = id
+      else book.pending.delete(toolUseId)
       const file = monitor ? null : (str(toolResult['backgroundOutputPath']) ?? /Output is being written to: (\S+?\.output)\b/.exec(resultText(result?.['content']))?.[1] ?? null)
       const startedAt = launch?.at ?? at
       const kind: TaskKind = monitor ? 'monitor' : 'shell'
@@ -1004,7 +1019,7 @@ const FOREGROUND_MAX_MS = 11 * 60_000
 export function foregroundOutput(book: ShellBook, bornMs: number): boolean {
   for (const p of book.pending.values()) {
     // A Monitor or a Workflow call writes no foreground output of its own.
-    if (p.at === null || p.tool !== undefined) continue
+    if (p.at === null || p.tool !== undefined || p.task !== undefined) continue
     const until = Math.min(p.answeredAt ?? Infinity, p.at + FOREGROUND_MAX_MS)
     if (bornMs >= p.at - 10_000 && bornMs <= until + 1_000) return true
   }
@@ -1485,7 +1500,7 @@ export interface ShellView {
   helper?: string | null
   exitCode?: number | null
   /** Its pane is closed: listed in the board's DETACHED window, with whose it was. */
-  detached?: { label: string | null }
+  detached?: { label: string | null; at?: number | null; aliveAt?: number | null }
   /**
    * ITS OWNER IS NOT PROVED: the transcript it was read from is
    * only a guess for its candidate pane (main/panes bindingIsGuess). Listed in
@@ -1548,7 +1563,7 @@ export function asMerc(s: ShellView): Mercenary {
       : {}),
     // Its output was opened: collected (core/questView).
     ...(uncertain || (!running && s.seen === true) ? { read: s.seen === true } : {}),
-    ...(s.detached ? { owner: { state: 'detached' as const, label: s.detached.label } } : {}),
+    ...(s.detached ? { owner: { state: 'detached' as const, ...s.detached } } : {}),
     ...(s.ownerUnknown && !s.detached ? { owner: { state: 'unknown' as const, label: s.ownerUnknown.label } } : {}),
     ...(s.checkedAt !== undefined ? { checkedAt: s.checkedAt } : {}),
   }
@@ -1980,7 +1995,7 @@ export function bookFromFacts(f: ShellFacts): { book: ShellBook; children: Shell
   for (const e of f.pending) {
     if (!Array.isArray(e) || typeof e[0] !== 'string') continue
     const p = rec(e[1])
-    book.pending.set(e[0], { description: str(p['description']) ?? '', command: str(p['command']) ?? '', at: num(p['at']), ...(p['tool'] === 'Monitor' || p['tool'] === 'Workflow' ? { tool: p['tool'] } : {}), ...(num(p['answeredAt']) !== null ? { answeredAt: num(p['answeredAt']) } : {}), ...(p['kill'] === true ? { kill: true, helper: str(p['helper']) } : {}) })
+    book.pending.set(e[0], { description: str(p['description']) ?? '', command: str(p['command']) ?? '', at: num(p['at']), ...(p['tool'] === 'Monitor' || p['tool'] === 'Workflow' ? { tool: p['tool'] } : {}), ...(num(p['answeredAt']) !== null ? { answeredAt: num(p['answeredAt']) } : {}), ...(p['kill'] === true ? { kill: true, helper: str(p['helper']), ...(str(p['task']) ? { task: str(p['task'])! } : {}) } : {}) })
     if (p['kill'] === true && num(p['answeredAt']) === null) book.kills.add(e[0])
   }
   for (const e of f.ended) if (Array.isArray(e) && typeof e[0] === 'string') book.ended.set(e[0], num(e[1]) ?? 0)

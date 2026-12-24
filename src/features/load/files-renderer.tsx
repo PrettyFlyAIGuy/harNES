@@ -3,11 +3,10 @@
  * say how full the Mac's file table is: a flagged pane's reading on its card
  * in place of its preview line; and processes a pane left running, under its NEEDS ATTENTION in the quest log,
  * with END ALL, LIST and KEEP RUNNING. A pane that has closed keeps its
- * leftovers listed in the log's PANE CLOSED box.
+ * leftovers listed with what is left of its pane.
  */
 
 import { useEffect, useState } from 'react'
-import { ORPHAN_DETACHED } from '@core/quests'
 import type { AppSnapshot } from '@shared/ipc'
 import type { FeatureUi, RendererFeature } from '../../renderer/feature'
 import {
@@ -104,7 +103,7 @@ export function Leftovers({ g, label }: { g: LeftoverGroup; label: string }) {
             className={`files-end silk ${arming ? 'confirm' : ''}`}
             disabled={busy}
             aria-label={arming ? `Confirm: end ${g.count} processes started by ${slotOf(label)}` : `End all ${g.count} processes`}
-            title={arming ? 'Press again to end them' : 'End them: each is checked against its start time first. SIGTERM, then SIGKILL. Press twice.'}
+            title={arming ? 'Press again to end them' : 'Ask them to stop, and force any that don’t. harNES first checks that they are still the same programs. Press twice.'}
             onClick={() => {
               if (!arming) return setArming(true)
               setArming(false)
@@ -176,7 +175,7 @@ export const filesRenderer: RendererFeature = {
     const v = (snap.features[FILES_KEY] ?? null) as FilesView | null
     if (!v || v.max <= 0) return {}
     const byPane = new Map(v.leftovers.map((g) => [g.paneId, g]))
-    // A leftover whose pane is no longer on the board: listed in the log's PANE CLOSED box.
+    // A leftover whose pane is no longer on the board: listed with what is left of its pane.
     const gone = v.leftovers.filter((g) => !g.paneOpen || !paneName(snap, g.paneId))
     return {
       cardAlert: (paneId) => {
@@ -184,25 +183,15 @@ export const filesRenderer: RendererFeature = {
         if (!p?.climbing) return null
         return <ClimbReading p={p} label={paneName(snap, paneId)} level={v.level} />
       },
+      // GONE PANES' PROCESSES, each with what is left of its pane.
+      questGone: () => gone.map((g) => ({ label: g.paneLabel, node: <Leftovers key={g.paneId} g={g} label={g.paneLabel} /> })),
       questAttention: (paneId) => {
-        // CLOSED PANES' PROCESSES, with the quests closed panes left (the log's PANE CLOSED box), each naming its pane.
-        if (paneId === ORPHAN_DETACHED) {
-          return gone.length > 0 ? gone.map((g) => (
-            <div key={g.paneId}>
-              <Leftovers g={g} label={g.paneLabel} />
-              <div className="qowner files-gone-tag">
-                <span className="qpane"><b>{slotOf(g.paneLabel)}</b>{nameOf(g.paneLabel) ? <span className="qpane-n">{nameOf(g.paneLabel)}</span> : null}</span>
-              </div>
-            </div>
-          )) : null
-        }
         const g = byPane.get(paneId)
         const label = paneName(snap, paneId)
         return g && label && !gone.includes(g) ? <Leftovers g={g} label={label} /> : null
       },
       // One for each pane's processes, however many: END ALL is one decision.
       questAttentionCount: (paneId) => {
-        if (paneId === ORPHAN_DETACHED) return gone.length
         const g = byPane.get(paneId)
         return g && paneName(snap, paneId) && !gone.includes(g) ? 1 : 0
       },

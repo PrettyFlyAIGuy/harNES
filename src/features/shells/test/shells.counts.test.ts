@@ -115,7 +115,7 @@ describe('the counts are the rows, for what the shells feature sends', () => {
     await x.scan(3)
     expect(screen(x, { terminals: [terminal] })).toMatchObject({ drawn: 1 })
   })
-  it('its pane closed: 1 everywhere, under PANE CLOSED; one still running there is drawn and asks for nothing', async () => {
+  it('its pane closed: 1 everywhere, under CLOSED PANES; one still running there is drawn and asks for nothing', async () => {
     const x = start([...launch(), ended(3)], T0 + 120_000)
     await x.scan(3)
     x.eject()

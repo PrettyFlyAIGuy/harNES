@@ -61,7 +61,7 @@ it('a permission answered while the state file stays as it was: the old question
   expect(row()).toEqual({ state: 'working', answer: 'counting ferns', line: 'counting ferns' })
 })
 
-it('begun by a pane nobody knows, since harNES last ran: under PANE CLOSED; one from before stays out', async () => {
+it('begun by a pane nobody knows, since harNES last ran: under CLOSED PANES; one from before stays out', async () => {
   board()
   await b.scan(1)
   b.restart()

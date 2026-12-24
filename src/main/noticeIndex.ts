@@ -36,7 +36,8 @@ import type { SourceFiles } from './recordFile'
 // receipt the always-active quest log reads; a v8 index merged that away and is read afresh.
 // v10: a notice taken into a running turn is a delivery too (core/delivery); a v9 index passed those rows over.
 // v11: a teammate stopped with TaskStop, by the description its launch gave; a v10 index passed those rows over.
-export const NOTICE_FACTS = 'notices-v11'
+// v12: every stop of a helper (`stops`), and a report handed back inside its lead's own call; a v11 index passed both over.
+export const NOTICE_FACTS = 'notices-v12'
 // v3: the facts carry the record's first and newest later delivery; a v2 checkpoint lacks them and is read afresh.
 // v4: tokens once per assistant message id, with the newest message's count to resume by; a v3 count summed every row.
 // v5: the helpers it ran in the foreground, and how each came back (`returned`).

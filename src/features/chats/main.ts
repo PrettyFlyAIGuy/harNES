@@ -111,6 +111,11 @@ export function createChatSearch(trusted: (event: unknown) => boolean, context: 
 }
 
 export function searchContext(host: MainHost, id: string): Context | null {
+  // No pane is open (id ''): the standard login's chats, in every project (the window offers nothing narrower).
+  if (id === '') {
+    if (host.board.stage.active !== null || process.env.HARNES_DEMO) return null
+    return { folder: '', roots: { claude: projectsRootFor(null), codex: sessionsRoot(NODE_FS) } }
+  }
   const p = host.panes.get(id)
   if (!p || p.id !== host.board.stage.active || p.demo || process.env.HARNES_DEMO || !path.isAbsolute(p.cwd))
     return null

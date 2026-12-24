@@ -22,7 +22,7 @@
 
 import type { Mercenary } from '@shared/types'
 import {
-  ORPHAN_DETACHED, ORPHAN_UNKNOWN, SESSION_ENDED_CAUSE, cleanRecords, isActive, isSeen, newRecord, questPlacement,
+  ORPHAN_DETACHED, ORPHAN_UNKNOWN, PANE_CLOSED_CAUSE, SESSION_ENDED_CAUSE, cleanRecords, isActive, isSeen, newRecord, questPlacement,
   type OwnerProof, type QuestRecord, type QuestState,
 } from '@core/quests'
 import { queueDelivery } from '@core/delivery'
@@ -405,6 +405,15 @@ export function mayRunScript(book: Pick<LaunchBook, 'scripts'>, line: string | B
   return Boolean(book.scripts?.length) && line.includes('"Bash"') && book.scripts!.some((sc) => line.includes(sc.name))
 }
 
+/**
+ * The result of a launch that has none yet. An ordinary call's says nothing of Codex (its stderr sent away, `--json`),
+ * so only its id names it: passed over, the job asked for the owner as one nobody was told of (2026-12-23).
+ */
+export function mayAnswer(book: Pick<LaunchBook, 'launches'>, line: string | Buffer): boolean {
+  // Results only: one that never gets its own is looked for in every line of its chat from there on.
+  return line.includes('"tool_result"') && book.launches.some((l) => !l.task && l.answeredAt == null && line.includes(l.toolUseId))
+}
+
 /** `session id: <uuid>` in printed output, which names the job exactly. */
 export function sessionIdsIn(text: string): string[] {
   const out: string[] = []
@@ -421,7 +430,7 @@ export function sessionIdsIn(text: string): string[] {
  * known. `source` and `base` are stamped on each launch it adds.
  */
 export function absorbLaunch(book: LaunchBook, line: string, source: string | null = null, base: string | null = null): boolean {
-  if (!mayLaunch(line) && !mayRunScript(book, line)) return false
+  if (!mayLaunch(line) && !mayRunScript(book, line) && !mayAnswer(book, line)) return false
   const scratch = line.includes('"scratchpadDirectory"') ? SCRATCH_DIR.exec(line)?.[1] : undefined
   if (scratch && !book.scratch.includes(scratch)) {
     book.scratch.push(scratch)
@@ -1149,6 +1158,12 @@ export function needsLook(j: Pick<HiredJob, 'state' | 'seen'>): boolean {
   return j.state === 'needs-input' || j.state === 'failed'
 }
 
+/**
+ * DID THIS CALL SEND CODEX OFF, `codex exec … &`, or may it have (a script)? Its result then says only that it was started:
+ * no word of the outcome unless it came after an end that is on record (a `wait`).
+ */
+export const sentOff = (l: Pick<CodexLaunch, 'command' | 'script'>): boolean => !!l.script || /(?<![&>|<])&(?![&>\d])/.test(l.command)
+
 /** Codex stamps its own end a moment before or after the call that ran it returns. */
 const RECEIPT_SLACK_MS = 2_000
 
@@ -1218,7 +1233,7 @@ export function asMerc(j: HiredJob, agentType = 'codex'): Mercenary {
     ...(j.state === 'stopped'
       ? j.quitAt != null ? { stopped: { at: j.quitAt, by: 'harNES' as const } }
         : j.cause === SESSION_ENDED_CAUSE ? { stopped: { at: j.finishedAt ?? 0, by: 'session' as const } }
-        : { outcome: { state: 'stopped' as const, at: j.finishedAt ?? null } }
+        : { outcome: { state: 'stopped' as const, at: j.finishedAt ?? null, ...(j.cause === PANE_CLOSED_CAUSE ? { closed: true as const } : {}) } }
       : {}),
     ...((j.state === 'lost-contact' || j.state === 'outcome-unknown')
       ? { uncertain: { state: j.state, since: j.since ?? null } }

@@ -3,6 +3,7 @@
  * the renderer is a pure view over IPC.
  */
 
+import { SAVED_STEP_MS } from '@core/cutOff'
 import { steadyFromWall, steadyNow } from '@core/steadyClock'
 import { app, dialog, ipcMain, Menu, nativeImage, Notification, powerMonitor, powerSaveBlocker, shell } from 'electron'
 import { procSnapshots } from './liveness'
@@ -30,12 +31,12 @@ import {
   resumePty,
 } from './pty'
 import { endShellProbes, loginShellPath, onLateShellPath, shellPathPending } from './shellPath'
-import { panes, type Pane } from './panes'
+import { claimedSessionIds, panes, type Pane } from './panes'
 import { buildSessions, buildTerminals, layoutPanes } from './snapshot'
 import { createModelCatalog } from './models'
 import { discoverProjects, readTail, projectsRoot } from './watcher'
 import { logLoginTrouble, unreadLogins } from './loginSettings'
-import { closeHome, ensureProfile, readContextFile, listProfiles, harnesHome } from './profiles'
+import { closeHome, ensureProfile, profileDir, readContextFile, listProfiles, harnesHome } from './profiles'
 import { computeHud } from '@core/hud'
 import {
   isVisible,
@@ -44,19 +45,19 @@ import {
   togglePin as stageTogglePin,
 } from '@core/stage'
 import { type PersistedLayout, type WindowBounds } from '@core/layout'
-import { loadLayout, saveLayout, isResumable, freshConversationExists, readLayoutNow, layoutStamp } from './layout'
+import { loadLayout, saveLayout, isResumable, layoutKeptCloses, freshConversationExists, readLayoutNow, layoutStamp } from './layout'
 import { claudeDaemons, scanPorts, killPort, killTree, processTable, processSnapshot, processSnapshotSync, quitTeardown, QUIT_BUDGET_MS, signal } from './ports'
 import { log, startLogging } from './log'
 import { DEMO_CATALOG, demoAsks, demoPaint, startDemo } from './demo'
 import { createPrefs } from './prefs'
 import { createBoard } from './board'
-import { awakeReadings, evaluateStatuses, helperQuitReasons, quitHeadline, stoppedByQuit } from './status'
+import { agentQuitReason, awakeReadings, evaluateStatuses, helperQuitReasons, quitHeadline, stoppedByQuit } from './status'
 import { railStatus } from '@core/cardStatus'
 import { askPlace, NO_PLACE, sawAsking, type Shown } from './askBook'
 import { createRevisions } from './revision'
 import { agentBinary, agentMissing, agentStart, defaultLaunch, folderMissing, notePath } from './startCheck'
 import { createStartProbe, nodeProbeDeps } from './startProbe'
-import { dismissFailure, startFailures, startObservations } from './startReport'
+import { dismissFailure, loadStartSeen, startFailures, startObservations, startSeen } from './startReport'
 import { getAdapter } from '../agents'
 import { lockHolders } from './lockHolders'
 import { chatsReadSince, createReader, followsGuess, ownerUnknownRows } from './reading'
@@ -64,8 +65,11 @@ import { readBranch } from './git'
 import { createLifecycle } from './lifecycle'
 import { createRestore } from './restore'
 import { createRedraw } from './redraw'
+import { cutOffPanes } from './cutOff'
+import { createQuitGate } from './quitGate'
 import { createWindowHost } from './window'
-import { ABOUT_CREDITS, menuTemplate } from './menu'
+import { createAboutWindow } from './about'
+import { menuTemplate } from './menu'
 import { createScreens } from './screens'
 import { createBoxes } from './box'
 import { pressesReturn } from '@core/status'
@@ -87,7 +91,7 @@ import { registerPanesIpc } from './ipc/panes'
 import { registerPrefsIpc } from './ipc/prefs'
 import { registerAttachIpc } from './ipc/attach'
 import { registerSystemIpc } from './ipc/system'
-import { registerSystems } from '../systems'
+import { getSystem, registerSystems } from '../systems'
 import { installUserSystems } from './systems'
 import { wantAwake } from '@core/awake'
 import { NO_WORK, type MercWork, type MercList } from '@core/subagents'
@@ -101,13 +105,16 @@ import { startFeatures } from './features'
 import { createEventBus } from './events'
 import { paneRemoved } from './paneRemoval'
 import { createOwedReads } from './owedReads'
+import { decidingAll, type Deciding } from './deciding'
 import { CH, type AppSnapshot } from '@shared/ipc'
 import { QuestStore } from './quests'
 import { elsewhere } from './questPrepare'
 import { createQuestLog, helperRuns, helperTexts, putBackHelpers, questsFileState, withQuests, type QuestLog } from './questLog'
 import { ORPHAN_DETACHED, ORPHAN_UNKNOWN } from '@core/quests'
 import { orphanTitle } from '@core/questPlain'
-import type { Session } from '@shared/types'
+import { listKey, stillGoing, withCloses, type ReopenResult } from '@core/closedPanes'
+import { canReopen, chatOpen, createClosedPanes, reopenOptions } from './closedPanes'
+import type { Mercenary, Session } from '@shared/types'
 
 // This copy has its turn: main/boot took the lock before loading any of this.
 // Another one opened now asks for it, is refused and goes; this one comes forward.
@@ -155,6 +162,8 @@ const presence = createPresence({
   env: () => process.env,
 })
 const personHere = (): boolean => presence.here()
+/** The panes the owner ejected: what they left finds its way back to them (core/closedPanes). */
+const closedPanes = createClosedPanes({ file: process.env['HARNES_DEMO'] ? null : path.join(harnesHome(), 'closed-panes.json'), now: () => Date.now(), kept: () => layoutKeptCloses() })
 /** What the window was last told. */
 let toldHere: boolean | null = null
 const board = createBoard()
@@ -190,7 +199,7 @@ const life = createLifecycle({
   // ITS OUTSTANDING WORK IS DETACHED, with whose it was: the board's DETACHED
   // window lists it until CLEAR. Features keeping records hear the same. Every
   // way a pane leaves comes here once (lifecycle removePane, round 9).
-  ejected: (pane, by) => paneRemoved(pane, { quests, events }, by),
+  ejected: (pane, by, stopped) => paneRemoved(pane, { quests, events, ...(pane.demo ? {} : { closed: (label: string) => closing(pane, label) }) }, by, stopped),
   visible: (id) => shown(id),
   // Read at launch time, by which point every feature has started.
   launchArgs: (launch) => features.launchArgs(launch),
@@ -201,6 +210,7 @@ const restore = createRestore({
   prefs,
   slices: FEATURE_SLICES,
   isResumable,
+  cutOff: (layout) => cutOffPanes(layout),
   createSession: (cwd, account, opts) => life.createSession(cwd, account, opts),
   keepUnstarted: (cwd, account, opts) => life.keepUnstarted(cwd, account, opts),
   member: (layout, id) => features.member(layout, id),
@@ -210,7 +220,7 @@ const restore = createRestore({
   parked: () => life.standby.size,
 })
 /** Sessions followed when harNES last ran and by nobody now: read once to their end. See main/owedReads. */
-const owedReads = createOwedReads({ quests, panes, events, changed: () => pushSnapshot() })
+const owedReads = createOwedReads({ quests, panes, events, changed: () => pushSnapshot(), closedAt: (id) => closedPanes.closedAt(id) })
 const publisher = createPublisher({
   hasWindow: () => host.get() !== null,
   wake: () => life.wakeVisible(),
@@ -403,7 +413,9 @@ function snapshot(): AppSnapshot {
     loginsUnread: unreadLogins(),
     orphans: orphanGroups(),
     questAsks: questAsksNow(),
+    questsUnreadable: quests.unreadable(),
     later: later.view(),
+    closedPanes: closedPanes.view(),
   }
 }
 
@@ -431,10 +443,12 @@ function layoutInput() {
     spells: prefs.get().spells,
     projects: prefs.get().projects,
     shelf: prefs.get().shelf,
-    panes: layoutPanes(panes.values(), freshConversationExists),
-    stage: { active: board.stage.active, pinned: [...board.stage.pinned] },
+    panes: layoutPanes(panes.values(), freshConversationExists, (id) => life.standby.has(id)),
+    run: { openedAt: appStartedAt, savedAt: Math.floor(Date.now() / SAVED_STEP_MS) * SAVED_STEP_MS },
+    stage: board.stage,
     features: withQuests(mergeFeatureData(savedFeatures, features.persisted()), owing, FEATURE_QUEST_KIND),
     later: later.saved(),
+    startSeen: startSeen(),
   }
 }
 
@@ -517,15 +531,70 @@ function paneReading(id: string): boolean {
   return features.reading(id)
 }
 
+/**
+ * WHAT IS STILL TO BE READ BEFORE ANYBODY CAN SAY WHETHER A QUEST'S AGENT WAS TOLD (main/deciding): asked for one quest,
+ * of the reader of its kind. A helper's command or job is decided by the pane's own reader too: its lead may have stopped
+ * the helper, and it with it. `pane` null: the quests no pane owns.
+ */
+const decidingOf = (pane: Pane | null) => (kind: string, m: Mercenary): Deciding | null => {
+  // Until the board is back nothing is read.
+  if (!restore.settled()) return { state: 'reading', at: 'the board' }
+  const own = (session: string | null | undefined, agentId: string | null): Deciding | null => {
+    const w = pane ? [pane.watcher, ...(pane.retired ?? [])].find((x) => !!x && (!session || x.sessionId === session)) : null
+    return w ? w.deciding(agentId) : session ? owedReads.deciding(session) : null
+  }
+  if (kind === 'own') return own(m.session, m.agentId)
+  const by = features.deciding(kind, m.agentId)
+  return by && decidingAll([by.files, by.lead === null ? null : own(by.lead, null)])
+}
+
 /** What a pane still has running, in the current revision. See main/revision. */
 const workOf = (pane: Pane): MercWork => revisions.work(pane.id)
 
 /** Which pane and conversation its quests belong to: after /clear nobody is left to collect the old one's. */
 const placeOf = (pane: Pane): string => askPlace(pane.id, pane.watcher?.sessionId)
 
-/** The quests no pane owns, as lists. */
-const nobodysLists = (): MercList[] =>
-  orphanGroups()!.map((o): MercList => ({ kind: 'own', mercs: o.mercs })).concat([ORPHAN_DETACHED, ORPHAN_UNKNOWN].flatMap((id) => features.workLists(id)))
+/** The quests no pane on the board owns, as lists: what a closed pane left (each row knowing of its close), and what fits no pane. */
+const nobodysLists = (ids: readonly string[] = [ORPHAN_DETACHED, ORPHAN_UNKNOWN]): MercList[] =>
+  withCloses(orphanGroups()!.filter((o) => ids.includes(o.id)).map((o): MercList => ({ kind: 'own', mercs: o.mercs })).concat(ids.flatMap((id) => features.workLists(id))), closedPanes.view(), 'own')
+
+/** AN EJECT, WRITTEN DOWN FIRST: the pane, and what it has still going (core/closedPanes). harNES may be killed a second later. */
+function closing(pane: Pane, label: string): { at: number; over(kind: string, id: string): void; done(): void } {
+  const saved = layoutPanes([pane], freshConversationExists)[0] ?? null
+  const rows = nobodysLists([ORPHAN_DETACHED]).flatMap((l) => l.mercs.map((m) => `${m.owner?.label}|${m.owner?.at}`))
+  const at = closedPanes.add({
+    id: pane.id, label, about: pane.lastReading?.title ?? null, pane: saved, reopen: canReopen(saved, isResumable),
+    list: stillGoing(revisions.current().panes.get(pane.id)?.lists ?? [], 'own', (key) => quests.askOf(key)),
+    look: { id: pane.id, agentId: pane.agentId, model: pane.lastReading?.model ?? pane.firstModel ?? null, archetype: pane.archetype, randomClass: pane.randomClass },
+  }, (l, t) => rows.includes(`${l}|${t}`))
+  const over = new Set<string>()
+  return { at, over: (kind, id) => void over.add(listKey(kind, { agentId: id })), done: () => closedPanes.stopped(at, label, over) }
+}
+
+/**
+ * REOPEN: an ejected pane as it was, with its chat, on the stage. Never a chat
+ * that is open somewhere else. What stands in the way for now is said, and the
+ * button stays; it goes when the pane is back, or its chat is gone for good.
+ */
+async function reopenPane(label: unknown, at: unknown): Promise<ReopenResult> {
+  const p = closedPanes.paneOf(label, at)
+  if (!p) return { why: 'gone' }
+  if (!panes.has(p.id)) {
+    if (chatOpen(p.resumeId ?? p.id, p.account ? profileDir(p.account) : null, claimedSessionIds(panes.values()))) {
+      // Its own Claude is given a moment to end after the eject.
+      return { why: Date.now() - Number(at) < 10_000 ? 'closing' : 'open' }
+    }
+    const chat = isResumable(p)
+    if (chat === 'unknown') return { why: 'unread' }
+    if (chat) await life.createSession(p.cwd, p.account, reopenOptions(p))
+    if (chat && !panes.has(p.id)) return { why: 'failed' }
+  }
+  // Said here: a chat opened again counts as a restored pane, and one of those leaves the stage as it was.
+  if (panes.has(p.id)) board.stage = stageSetActive(board.stage, p.id)
+  closedPanes.reopened(label, at)
+  pushSnapshot()
+  return panes.has(p.id) ? { id: p.id } : { why: 'gone' }
+}
 
 /** Main's picture of the pane is of all it has printed, what still waits to go to the window included. */
 const screenCurrent = (id: string): boolean => screens.current(id) && !ptyOwes(id)
@@ -538,7 +607,7 @@ const later = createLater({
   present: () => personHere(),
   settled: () => restore.settled(),
   word: (id) => panes.get(id)?.triaged ?? null,
-  lists: (id) => (id === NOBODYS ? nobodysLists() : revisions.current().panes.get(id)?.lists ?? []),
+  lists: (id) => (id === NOBODYS ? nobodysLists([ORPHAN_UNKNOWN]) : revisions.current().panes.get(id)?.lists ?? []),
   asks: () => {
     const demo = demoAsks(panes.values())
     return (key) => (Object.hasOwn(demo, key) ? demo[key] : quests.askOf(key))
@@ -560,11 +629,12 @@ function askTick(): boolean {
       id: placeOf(pane), lists: lists.get(pane.id)?.lists ?? [],
       working: hasAgent && railStatus({ status: pane.triaged.status, standby: life.standby.has(pane.id) }) === 'working',
       agent: hasAgent && pane.agent.status === 'working',
+      deciding: decidingOf(pane),
     }
   })
   const nobodys = nobodysLists()
-  const all: Array<{ id: string; lists: readonly MercList[]; working: boolean; agent: boolean }> = [...at, { id: NO_PLACE, lists: nobodys, working: false, agent: false }]
-  return quests.noteAsks(all, new Set(at.map((p) => p.id)))
+  const all: Array<{ id: string; lists: readonly MercList[]; working: boolean; agent: boolean; deciding: (kind: string, m: Mercenary) => Deciding | null }> = [...at, { id: NO_PLACE, lists: nobodys, working: false, agent: false, deciding: decidingOf(null) }]
+  return quests.noteAsks(all, restore.settled() ? new Set(at.map((p) => p.id)) : null, { startedAt: appStartedAt, steady: steadyNow() })
 }
 
 /**
@@ -616,8 +686,8 @@ function statusTick(push = true): void {
     work: workOf,
     successes: (pane) => revisions.takeSuccesses(pane.id),
   }, steadyNow())
-  // Held until the board is back: before that no pane is at work, and everything saved would ask at once.
-  const asked = restore.settled() && askTick()
+  // Before the board is back nothing is read, so nothing saved asks: it is said to be unread instead (decidingOf).
+  const asked = askTick()
   const moved = later.tick()
   if ((changed || asked || moved) && push) pushSnapshot()
 }
@@ -787,6 +857,7 @@ app.whenReady().then(() => {
   // before the Mac slept and one after it are not two looks a minute apart.
   powerMonitor.on('suspend', () => procSnapshots.discontinuity('suspend'))
   powerMonitor.on('resume', () => procSnapshots.discontinuity('resume'))
+  powerMonitor.on('shutdown', () => { macEndsAt = steadyNow(); quitGate.macEnds() })
   powerMonitor.on('suspend', () => presence.away('sleep', true))
   powerMonitor.on('resume', () => presence.away('sleep', false))
   powerMonitor.on('lock-screen', () => presence.away('lock', true))
@@ -794,8 +865,7 @@ app.whenReady().then(() => {
   powerMonitor.on('user-did-resign-active', () => presence.away('user', true))
   powerMonitor.on('user-did-become-active', () => presence.away('user', false))
   registerIpc()
-  app.setAboutPanelOptions({ credits: ABOUT_CREDITS })
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(Boolean(process.env['VITE_DEV_SERVER_URL']), features.helpItems().map((i) => ({ ...i, click: () => { if (host.get()) host.reveal(); i.click() } })))))
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(Boolean(process.env['VITE_DEV_SERVER_URL']), () => about.open(), features.helpItems().map((i) => ({ ...i, click: () => { if (host.get()) host.reveal(); i.click() } })))))
   // After the board is back, not before: asking two CLIs for their catalogues
   // is nothing the first paint needs, and a restore is busy enough.
   setTimeout(() => void modelCatalog.refresh(true), 5000)
@@ -862,7 +932,8 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     // The Dock icon brings a closed window back as it was left, and a dead one to life.
     if (!host.get()) openWindow(host.lastFrame())
-    else if (host.revive() || host.closed()) host.reveal()
+    // Minimized, the Mac brings the board back by itself, but not while About is in sight.
+    else if (host.revive() || host.closed() || host.get()?.isMinimized()) host.reveal()
   })
 })
 
@@ -901,6 +972,7 @@ function takeUpLayout(layout: PersistedLayout): void {
   features.loaded(layout)
   prefs.load(layout)
   later.load(layout.later)
+  loadStartSeen(layout.startSeen)
   host.noteFrame(layout.window)
 }
 
@@ -977,7 +1049,8 @@ async function shutdown(): Promise<void> {
   // empty party. Quitting mid-restore, or with a saved board that could not be
   // read, leaves the file alone (layout saveLayout holds it).
   try {
-    if (restore.settled()) saveLayout(layoutInput())
+    // `closedAt`: this was a quit, and what it saw at work is what it cuts off (core/cutOff).
+    if (restore.settled()) saveLayout({ ...layoutInput(), run: { openedAt: appStartedAt, savedAt: Date.now(), closedAt: Date.now() } })
     else saveOwnerMarks()
   } catch (err) {
     log.warn('shutdown-layout-save-failed', { err: String(err) })
@@ -1068,8 +1141,8 @@ function leave(words: string): void {
  * ASK BEFORE QUITTING STOPS WORK. Quitting kills every process a pane started,
  * which takes a pane's background Codex jobs with it, silently. A feature that
  * knows of such work says so, and the user decides. Never on a scripted run.
+ * One at a time, and a fault never ends that: main/quitGate.
  */
-let quitting = false
 
 /** How long the quit warning waits for a fresh reading of every pane's helpers. */
 const QUIT_READ_MS = 2_000
@@ -1104,7 +1177,11 @@ async function freshHelperReadings(): Promise<Set<string>> {
 /** The panes read fresh by the quit warning: only their helpers may be recorded as stopped by the quit. */
 let quitFresh: Set<string> | undefined
 
-async function confirmQuit(): Promise<boolean> {
+/** macOS said it is logging out, restarting or shutting down, then; it may be called off again (another app's question), so only for a while. */
+let macEndsAt = -Infinity
+const MAC_ENDS_MS = 10 * 60_000
+
+async function confirmQuit(closed: AbortSignal): Promise<boolean> {
   // The panes' own subagents first: they live inside their session's process
   // and die with it, exactly like the background commands.
   // From a reading taken now, not the last tick's; a pane not read in time is
@@ -1112,6 +1189,8 @@ async function confirmQuit(): Promise<boolean> {
   const smoke = Object.keys(process.env).some((k) => k.startsWith('HARNES_SMOKE'))
   const fresh = smoke ? undefined : await freshHelperReadings()
   quitFresh = fresh
+  // Each pane's word as of now: a turn begun or ended since the last tick counts as it is.
+  if (!smoke) statusTick(false)
   // ONE REVISION, taken now, for the panes' helpers; the features' reasons in
   // the same synchronous pass, from the same state the revision just took.
   const rev = revisions.publish()
@@ -1122,32 +1201,44 @@ async function confirmQuit(): Promise<boolean> {
     retired: p.retired ?? [],
     lastReading: { mercs: rev.panes.get(p.id)?.lists[0]?.mercs ?? [] },
   }))
-  const reasons = [...helperQuitReasons(own, fresh), ...features.quitReasons()]
+  // AGENTS IN THE MIDDLE OF A TURN: a slip on ⌘Q ended them all without a word. Not when the Mac itself is ending: that never waited for them.
+  const agents = steadyNow() - macEndsAt < MAC_ENDS_MS ? null : agentQuitReason([...panes.values()].filter((p) => !p.demo), (id) => life.standby.has(id))
+  const reasons = [...(agents ? [agents] : []), ...helperQuitReasons(own, fresh), ...features.quitReasons()]
   if (reasons.length === 0 || Object.keys(process.env).some((k) => k.startsWith('HARNES_SMOKE'))) return true
+  const go = await askQuit({ message: quitHeadline(reasons), detail: reasons.join('\n') }, closed)
+  log.info('quit-asked', { reasons, quit: go })
+  return go
+}
+
+/** The question with nothing to prepare, for when preparing the other one failed. */
+async function plainQuit(closed: AbortSignal): Promise<boolean> {
+  return askQuit({ message: 'Quit harNES?', detail: 'harNES could not check what is still running. Quitting stops it.' }, closed)
+}
+
+async function askQuit(words: { message: string; detail: string }, closed: AbortSignal): Promise<boolean> {
   // A sheet on a closed (hidden) window is a question nobody can see.
   const win = host.get()?.isVisible() ? host.get() : null
-  const opts = {
-    type: 'warning' as const,
-    buttons: ['Quit anyway', 'Cancel'],
-    defaultId: 1,
-    cancelId: 1,
-    message: quitHeadline(reasons),
-    detail: reasons.join('\n'),
-  }
+  const opts = { type: 'warning' as const, buttons: ['Quit anyway', 'Cancel'], defaultId: 1, cancelId: 1, ...words, signal: closed }
   const { response } = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
-  log.info('quit-asked', { reasons, quit: response === 0 })
   return response === 0
 }
 
+/** One quit at a time, and a fault never ends that (main/quitGate). */
+const quitGate = createQuitGate({
+  ask: confirmQuit,
+  plain: plainQuit,
+  quit: () => void shutdown(),
+  failed: (step, err) => log.error('quit-question-failed', { step, err: String(err) }),
+})
+
 app.on('before-quit', (e) => {
   e.preventDefault()
-  if (quitting) return
-  quitting = true
-  void confirmQuit().then((go) => {
-    if (go) void shutdown()
-    else quitting = false
-  })
+  quitGate.request()
 })
+
+const about = createAboutWindow(() => getSystem(prefs.get().systemId))
+// The quit question is a sheet on the board: About must not stand in front of it. After the quit is on its way, so nothing here can hold it back.
+app.on('before-quit', () => about.close())
 
 function registerIpc(): void {
   const ipc = ipcMain
@@ -1162,6 +1253,10 @@ function registerIpc(): void {
     },
     checkStart: (agentId, line) => startProbe.check(agentId, line),
     tryStart: (ids) => life.tryStart(ids),
+    dismissCutOff: () => {
+      for (const p of panes.values()) if (p.cutOff?.many) p.cutOff.seen = true
+      push()
+    },
     dismissStartFailure: (agentId) => {
       dismissFailure(agentId)
       push()
@@ -1171,6 +1266,7 @@ function registerIpc(): void {
     panes, board, prefs, life, push, quests,
     cast: (paneId, spellId) => { later.typed(paneId); events.emit('cast', { paneId, spellId }) },
     later,
+    reopenPane,
     screenCurrent,
     boxHoldsOwn: (id) => boxes.holdsOwn(id),
     screenLive: (id) => screens.live(id, steadyNow()),

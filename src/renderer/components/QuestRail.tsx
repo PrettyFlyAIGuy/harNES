@@ -4,7 +4,7 @@
  * The rail is the glance ("who joined, what are they doing"); these cards are the
  * detail, for the pane selected in the party, or the whole board with none.
  *
- * WHAT NEEDS YOU, THEN WHAT IS AT WORK, and nothing else (the owner, 2026-12-18):
+ * WHAT NEEDS YOU, THEN WHAT IS AT WORK, and nothing else:
  * no ALL | ACTIVE switch, no DONE list, no history. core/questView places every row.
  *
  * THE GROUP IS THE WINDOW, not the quest. Every quest used to be its own FF
@@ -25,8 +25,9 @@ import { GAP } from '@core/gap'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ORPHAN_DETACHED, ORPHAN_UNKNOWN, OWN_CAMP, helperId, type QuestPick } from '@core/quests'
 import { isActiveMerc, isRunning, isStopped, isLostContact, endedBadly, owesALook, formatTokens, mercWord, journalRows, type MercList, type QuestEntry, type QuestJournal } from '@core/subagents'
-import { askKey, clockLabel, questEndAt, questView, type QuestAsks, type QuestStanding } from '@core/questView'
-import { QUIET_LINE, WAITING_FOR_AGENT, answerCommand, needsLine, orphanTitle, plainWord, standingLine } from '@core/questPlain'
+import { NOBODYS, askKey, clockLabel, questEndAt, questView, type QuestAsks, type QuestStanding } from '@core/questView'
+import { CHAT_UNREADABLE, QUIET_LINE, UNKNOWN_PANE, WAITING_FOR_AGENT, answerCommand, needsLine, plainWord, standingLine } from '@core/questPlain'
+import { closedGroups, closedLine, closedName, withCloses, NO_CLOSES, type Closes } from '@core/closedPanes'
 import { railStatus } from '@core/cardStatus'
 import { ageLabel } from '@core/stage'
 import { runsOnLine, runsOnParts } from '@core/runsOn'
@@ -734,6 +735,11 @@ export function sweepPicks(
   return out
 }
 
+/** DISMISS on a closed pane's card: everything of it that has ended and asks, by the rule CLEAR has. */
+export function endedPicks(lists: readonly MercList[], camps: readonly QuestCamp[], now: number): QuestPick[] {
+  return sweepPicks(ORPHAN_DETACHED, questView(lists, now).needsYou.map((r) => ({ kind: r.kind, merc: r.merc, children: [] })), (kind) => camps.find((c) => c.key === kind))
+}
+
 /** How many top-level NEEDS ATTENTION rows a pane shows before the rest fold into one button. */
 export const ATTENTION_SHOWN = 3
 
@@ -766,7 +772,22 @@ export function clearEntries(journal: Pick<QuestJournal, 'done' | 'history'>, dr
 }
 
 /** The plain line a pane's window shows while its history is first read. No spinner: nothing moves. */
-export const READING_HISTORY = 'READING HISTORY'
+export const READING_CHATS = 'READING YOUR CHATS'
+/** Under it, with one pane in front whose own chat is not read yet. */
+export const STILL_READING = 'Still reading this chat.'
+
+/** A box for work no pane on the board owns. `of`: the pane that is gone; null for UNKNOWN PANE. */
+interface OrphanPanel {
+  id: string
+  title: string
+  rows: DrawnRow[]
+  /** Its processes still running, and how many panes' that is. */
+  left: React.ReactNode
+  leftN: number
+  /** A quest of it is not decided: its chat is still being read. */
+  unread: boolean
+  of: { when: string; about: string | null; reopen: (() => void) | null; said: string | null } | null
+}
 
 /** One row the log draws, with whose pane it is under and how it stands (core/questView). */
 interface DrawnRow {
@@ -862,6 +883,7 @@ export function endedAgo(m: Mercenary, now: number): string | null {
 }
 
 export function QuestRail({
+  unreadable,
   sessions,
   activeId,
   onOpenReport,
@@ -882,7 +904,22 @@ export function QuestRail({
   onLooked,
   hidden = 0,
   onUndo,
+  closedOpen = null,
+  closes = NO_CLOSES,
+  gone = [],
+  onReopen,
+  reopenSaid = null,
 }: {
+  /** The box whose card in the party is the one selected (core/closedPanes id, or NOBODYS): it leads, framed as the card is, and the head names it. */
+  closedOpen?: string | null
+  /** What main knows of the panes the owner ejected (AppSnapshot.closedPanes). */
+  closes?: Closes
+  /** What gone panes left running that is no quest (FeatureUi.questGone). */
+  gone?: ReadonlyArray<{ label: string; node: React.ReactNode }>
+  /** REOPEN an ejected pane with its chat. */
+  onReopen?: ((label: string, at: number) => void) | undefined
+  /** Why it could not, under the button that was pressed. */
+  reopenSaid?: { label: string; at: number; text: string } | null
   /** Rows DISMISS or CLEAR hid in the last ten seconds, and the way back (renderer/hiddenQuests). */
   hidden?: number
   onUndo?: (() => void) | undefined
@@ -892,6 +929,8 @@ export function QuestRail({
   onLooked?: ((shown: Array<{ key: string; since: number }>) => void) | undefined
   /** When each uncollected ending first needed you (AppSnapshot.questAsks). */
   asks?: QuestAsks | undefined
+  /** Those that ask because their chat cannot be read, by askKey (AppSnapshot.questsUnreadable). */
+  unreadable?: readonly string[] | undefined
   /** A screen lies over the board: nothing under it is being looked at. */
   covered?: boolean
   /** No longer used: the always-active log has no kind filter. */
@@ -1010,24 +1049,37 @@ export function QuestRail({
   uncollected.sort(byEnd)
   justEnded.sort(byEnd)
 
-  // THE BOARD'S OWN BOXES (PANE CLOSED, UNKNOWN PANE), after the two sections
-  // whichever pane the log follows: work whose pane is gone must not be missed.
-  // Under the same rule: an ended row a day old is filed. Counted in no pane's number.
-  const orphanIds = new Set((orphans ?? []).map((o) => o.id))
-  const orphanPanels = [
-    ...(orphans ?? []),
-    ...[ORPHAN_DETACHED, ORPHAN_UNKNOWN].filter((id) => !orphanIds.has(id)).map((id) => ({ id, mercs: [] as Mercenary[] })),
-  ].map((o) => {
-    const v = questView(orphanLists(o.mercs, allCampsOf(o.id), asks), now)
+  /** Gone panes with a quest whose chat is not read yet. */
+  let closedUnread = 0
+  // THE BOARD'S OWN BOXES, after the two sections whichever pane the log follows: one for each pane that is gone and left
+  // something that went on (core/closedPanes), and UNKNOWN PANE. Work whose pane is gone must not be missed. The one whose
+  // card is selected in the party comes before them. Under the same rule: an ended row a day old is filed.
+  const boxOf = (id: string, pane: string, title: string, lists: MercList[], node: React.ReactNode, leftN: number, of: { when: string; about: string | null; reopen: (() => void) | null; said: string | null } | null): OrphanPanel => {
+    const v = questView(lists, now)
+    if (v.reading.length > 0) closedUnread += 1
     const rows: DrawnRow[] = [...v.needsYou, ...v.atWork, ...v.uncollected, ...v.justEnded].map((r) => ({
-      pane: o.id,
-      // A guess is said as one.
-      tag: { slot: null, name: r.merc.owner?.label ? `${o.id === ORPHAN_UNKNOWN ? 'MAYBE ' : ''}${r.merc.owner.label}`.toUpperCase() : '' },
+      pane,
+      // A guess is said as one. In a closed pane's own box, its name is the title.
+      tag: { slot: null, name: pane === ORPHAN_UNKNOWN && r.merc.owner?.label ? `MAYBE ${r.merc.owner.label}`.toUpperCase() : '' },
       ...r,
     }))
-    // What closed panes left running (their processes) belongs with their quests.
-    return { id: o.id, title: orphanTitle(o.id), rows, left: attention?.(o.id) ?? null, leftN: attentionCount?.(o.id) ?? 0 }
-  }).filter((o) => o.rows.length > 0 || o.leftN > 0)
+    return { id, title, rows, left: node, leftN, unread: v.reading.length > 0, of }
+  }
+  const orphanMercs = (id: string) => (orphans ?? []).find((o) => o.id === id)?.mercs ?? []
+  const closedLists = withCloses(orphanLists(orphanMercs(ORPHAN_DETACHED), allCampsOf(ORPHAN_DETACHED), asks), closes, OWN_CAMP)
+  const orphanPanels: OrphanPanel[] = [
+    ...closedGroups(closedLists, closes.panes, gone.map((g) => g.label)).map((g) => {
+      const mine = gone.filter((x) => x.label === g.label)
+      return boxOf(g.id, ORPHAN_DETACHED, g.name, g.lists, mine.length ? mine.map((x, k) => <div key={k}>{x.node}</div>) : null, mine.length, {
+        when: closedLine(g.closedAt, now), about: g.about,
+        reopen: g.reopen && onReopen && g.label !== null && g.closedAt !== null ? () => onReopen(g.label!, g.closedAt!) : null,
+        said: reopenSaid && reopenSaid.label === g.label && reopenSaid.at === g.closedAt ? reopenSaid.text : null,
+      })
+    }),
+    boxOf(NOBODYS, ORPHAN_UNKNOWN, UNKNOWN_PANE, orphanLists(orphanMercs(ORPHAN_UNKNOWN), allCampsOf(ORPHAN_UNKNOWN), asks), null, 0, null),
+  ].filter((o) => o.rows.length > 0 || o.leftN > 0 || o.unread)
+  // Nothing left in it (all dismissed): the log is the pane's again.
+  const lead = orphanPanels.find((o) => o.id === closedOpen) ?? null
 
   // ONE CARD OPEN AT A TIME, keyed by pane and row (questRowId), with its report once read.
   const [openId, setOpenId] = useState<string | null>(null)
@@ -1056,7 +1108,7 @@ export function QuestRail({
       const session = scoped.find((s) => s.id === pane)
       const orphan = orphanKey(pane) ? (orphans ?? []).find((o) => o.id === pane) : undefined
       const all = session ? paneMercLists(session, allCampsOf(pane), asks)
-        : orphanKey(pane) ? orphanLists(orphan?.mercs ?? [], allCampsOf(pane), asks) : []
+        : pane === ORPHAN_DETACHED ? closedLists : orphanKey(pane) ? orphanLists(orphan?.mercs ?? [], allCampsOf(pane), asks) : []
       let found: DrawnRow | null = null
       for (const l of all) for (const m of l.mercs) if (rowIdOf({ pane, kind: l.kind, merc: m }) === openId) found = { ...was.row, merc: m, standing: 'filed' }
       const row = openRowNow(was, { scope: followedId, now: found, dismissed: dismissed.current.has(openId), command: !!(kindsOf(pane).get(was.row.kind) ?? was.drawn)?.utility, paneHere: !!session || orphanKey(pane) })
@@ -1065,7 +1117,9 @@ export function QuestRail({
         let into = sections.find(([k]) => k === was.section)?.[1]
         if (!into && orphanKey(pane)) {
           // It was the window's only row: the window stays with it.
-          const panel = { id: pane, title: orphanTitle(pane), rows: [] as DrawnRow[], left: null, leftN: 0 }
+          const owner = row.merc.owner
+          const panel: OrphanPanel = { id: was.section, title: pane === ORPHAN_UNKNOWN ? UNKNOWN_PANE : closedName(owner?.label ?? null), rows: [], left: null, leftN: 0, unread: false,
+            of: pane === ORPHAN_UNKNOWN ? null : { when: closedLine(owner?.closedAt ?? null, now), about: null, reopen: null, said: null } }
           orphanPanels.push(panel)
           into = panel.rows
         }
@@ -1119,9 +1173,12 @@ export function QuestRail({
     if (openId && rows.some((r) => rowIdOf(r) === openId)) setOpenId(null)
     onClear(panes, picks)
   }
-  // THE HEAD COUNTS THE PANE IT NAMES, and nothing else: the boxes for closed and unknown panes carry their own numbers.
+  // THE HEAD COUNTS WHAT IT NAMES, and nothing else: a pane, or the box whose card is selected. Each box carries its own numbers too.
   const needsN = needsYou.filter((r) => !r.kept).length + scoped.reduce((n, x) => n + (leftWaits(x) ? 0 : attentionCount?.(x.id) ?? 0), 0)
   const workN = atWork.filter((r) => !r.kept).length
+  const inLead = (standing: QuestStanding) => lead!.rows.filter((r) => r.standing === standing && !r.kept).length
+  const headNeeds = lead ? inLead('needs-you') + lead.leftN : needsN
+  const headWork = lead ? inLead('at-work') : workN
   // The open row's loader, while it is still running: TASK ▾ follows it live.
   const liveLoad = useRef<(() => Promise<MercReport | null>) | null>(null)
   // The open row's loader, for a finished row's panel still reading its record.
@@ -1173,9 +1230,8 @@ export function QuestRail({
   useEffect(() => {
     if (!focus) return
     if (focus.key === null) {
-      const own = orphanKey(focus.sessionId) ? (listRef.current?.querySelector('.qorphan[data-needs]') ?? listRef.current?.querySelector('.qorphan')) : null
-      if (own) own.scrollIntoView({ block: 'start' })
-      else listRef.current?.scrollTo({ top: 0 })
+      // A box that is selected leads the list: its top is that box's.
+      listRef.current?.scrollTo({ top: 0 })
       return
     }
     const all = [...needsYou, ...atWork, ...uncollected, ...justEnded, ...orphanPanels.flatMap((o) => o.rows)].filter((r) => r.pane === focus.sessionId && (!focus.kind || (focus.kind === 'own' ? r.kind === OWN : r.kind === focus.kind)))
@@ -1231,7 +1287,7 @@ export function QuestRail({
     const open = openHere && openId === id
     const report = reports[id]
     const needs = r.standing === 'needs-you' && !r.kept
-    // By what it is doing, wherever its row is: one still going under PANE CLOSED is as live as any.
+    // By what it is doing, wherever its row is: one still going with its pane gone is as live as any.
     const running = isRunning(bare)
     const held = m.checkedAt !== undefined
     // THE RUNNING CLOCK, on the status line: from its start, or
@@ -1347,7 +1403,7 @@ export function QuestRail({
     const how = kind.utility ? why ?? peek ?? (word === 'STOPPED' ? "harNES can't tell what stopped it" : null) : word === 'NEEDS INPUT' ? (peek ? null : 'It is waiting for your answer.') : standingLine(bare, word, now)
     const codexRan = r.kind !== OWN && !kind.utility && (word === '✗ FAILED' || word === 'NEEDS INPUT' || running) && !held ? peek : null
     const ran = codexRan === null ? null : kind.agentId !== 'codex' || codexRan.startsWith('$ ') ? codexRan : `last ran: ${codexRan}`
-    const todo = answer ? 'To answer it, run this in a terminal:' : needs && word !== 'NEEDS INPUT' ? needsLine(word, action ? (kind.utility ? kind.utility.action : panelWord) : null) : null
+    const todo = answer ? 'To answer it, run this in a terminal:' : needs && word !== 'NEEDS INPUT' ? unreadable?.includes(askKey(r.kind, m)) ? CHAT_UNREADABLE : needsLine(word, action ? (kind.utility ? kind.utility.action : panelWord) : null) : null
     // DISMISS: this row leaves the log (the CLEAR rule, one row).
     // On the model's line, under RESULT, when there is one: beside the pane tag and CLAUDE HELPER it cut both short.
     const dismissBtn = dismiss && dismiss.picks.length > 0 ? (
@@ -1410,9 +1466,44 @@ export function QuestRail({
   const attn = left.filter((a) => !a.waits)
   const attnWaits = left.filter((a) => a.waits)
   // Only while there is something to read: a new pane has no history, whatever was typed in it.
+  // CHATS THAT STILL DECIDE SOMETHING, of the whole board: quests from before harNES started are asked about by nobody
+  // until those are read (main/deciding). Read for other reasons, a chat is said to be read, and not counted.
+  const undecidedIn = (s: Session): boolean => questView(paneMercLists(s, allCampsOf(s.id), asks), now).reading.length > 0
+  const chatsLeft = sessions.filter(undecidedIn).length + closedUnread
   const reading = scoped.filter((s) => s.readingHistory === true && s.hasPast !== false)
   const clearAll = picksOf(needsYou.filter((r) => !r.kept))
   const nothing = needsYou.length === 0 && atWork.length === 0 && uncollected.length === 0 && justEnded.length === 0 && left.length === 0 && orphanPanels.length === 0 && reading.length === 0
+
+  /** A box of the board's own: what is left of a pane that is gone, or of one nobody can name. */
+  const orphanBox = (o: OrphanPanel) => {
+    const ended = o.rows.filter((r) => r.standing === 'needs-you' && !r.kept)
+    const working = o.rows.filter((r) => r.standing === 'at-work' && !r.kept).length
+    const clear = picksOf(ended)
+    return (
+      <div key={o.id} className={`qgroup qorphan${o === lead ? ' on' : ''}`} data-box={o.of ? 'closed' : 'unknown'} data-needs={ended.length + o.leftN > 0 ? '' : undefined}>
+        <div className="qgroup-head qsec-head">
+          <span className="qsec-word">{o.title}</span>
+          <span className="qorphan-n" data-rows={ended.length + working}>
+            {working > 0 && <span className="qgroup-n" style={{ color: 'var(--hn-working-text)' }} title={`${working} at work`}><span className="run-sq" aria-hidden="true" />{working}</span>}
+            {ended.length + o.leftN > 0 && <span className="qgroup-n" style={{ color: 'var(--hn-danger-text)' }} title={`${ended.length + o.leftN} ${ended.length + o.leftN === 1 ? 'needs' : 'need'} you`}>!{ended.length + o.leftN}</span>}
+          </span>
+          {clear.picks.length > 0 && <PaneClear sessionId={o.id} picks={clear.picks} onClear={(_, picks, e) => clearRows(clear.panes, picks, ended, e)} />}
+        </div>
+        {o.of && (
+          <div className="qclosed">
+            <span className="qclosed-when silk">{o.of.when}</span>
+            {o.of.reopen && <button type="button" className="qcard-report" onClick={o.of.reopen} title="Open this pane again, with its chat">REOPEN</button>}
+            {o.of.said && <span className="qclosed-said" role="status">{o.of.said}</span>}
+            {o.of.about && <span className="qclosed-about" title={o.of.about}>{o.of.about}</span>}
+          </div>
+        )}
+        {!o.of && <div className="qcard-peek qhow qorphan-why">harNES can't tell which pane started {o.rows.length === 1 ? 'this' : 'these'}.</div>}
+        {o.left && <div className="qattn">{o.left}</div>}
+        {o.unread && <div className="qcard-peek qhow qorphan-why">{STILL_READING}</div>}
+        {o.rows.map(card)}
+      </div>
+    )
+  }
 
   return (
     <div className="quests" ref={listRef}>
@@ -1423,11 +1514,11 @@ export function QuestRail({
       <div className="rail-head">
         <span className="rail-title silk">QUEST LOG</span>
         <span className="rail-head-extra qhead-counts">
-          <span className={`qhead-n ${workN ? '' : 'zero'}`} style={{ color: workN ? 'var(--hn-working-text)' : undefined }} title={`${workN} at work`}>
-            <span className="run-sq" aria-hidden="true" />{workN}
+          <span className={`qhead-n ${headWork ? '' : 'zero'}`} style={{ color: headWork ? 'var(--hn-working-text)' : undefined }} title={`${headWork} at work`}>
+            <span className="run-sq" aria-hidden="true" />{headWork}
           </span>
-          <span className={`qhead-n ${needsN ? '' : 'zero'}`} style={{ color: needsN ? 'var(--hn-danger-text)' : undefined }} title={`${needsN} ${needsN === 1 ? 'needs' : 'need'} you`}>
-            !{needsN}
+          <span className={`qhead-n ${headNeeds ? '' : 'zero'}`} style={{ color: headNeeds ? 'var(--hn-danger-text)' : undefined }} title={`${headNeeds} ${headNeeds === 1 ? 'needs' : 'need'} you`}>
+            !{headNeeds}
           </span>
         </span>
         {onHide && (
@@ -1435,19 +1526,26 @@ export function QuestRail({
             HIDE
           </button>
         )}
-        <span className="rail-scope silk" title={followed ? `Following ${followed.title}, the pane selected in the party` : 'No pane selected: every pane’s quests'}>
-          {questScope(followed)}
+        <span className="rail-scope silk" title={lead ? `What is left of ${lead.title}, selected in the party` : followed ? `Following ${followed.title}, the pane selected in the party` : 'No pane selected: every pane’s quests'}>
+          {lead ? lead.title : questScope(followed)}
         </span>
       </div>
 
+      {lead && <>
+        {orphanBox(lead)}
+        {/* Whose the rows below are, now that the head names something else. */}
+        {(followed || needsYou.length + atWork.length + uncollected.length + justEnded.length > 0) && <div className="rail-scope qrest silk">{questScope(followed)}</div>}
+      </>}
       {followed && <PaneRunsOn agentId={followed.agentId} model={followed.model} effort={followed.effort} />}
-      {reading.map((s) => (
-        <div key={`reading-${s.id}`} className="qgroup-reading silk" title="harNES is reading this pane's past work for the first time. Rows and counts may grow.">
-          P{s.slot} {READING_HISTORY}
+      {(chatsLeft > 0 || reading.length > 0) && (
+        <div className="qgroup-reading silk" title="harNES is reading your chats to see what happened before it started. Everything works meanwhile. What nobody was told of shows up here once its chat is read.">
+          {READING_CHATS}{chatsLeft > 0 ? ` ${chatsLeft} TO GO` : ''}
         </div>
-      ))}
+      )}
+      {followed && undecidedIn(followed) && <div className="qcard-meta qempty" style={{ padding: 8 }}>{STILL_READING}</div>}
 
-      {nothing && (
+      {/* Nothing is said to be none while a chat that may still ask is being read. */}
+      {nothing && !(followed ? undecidedIn(followed) : chatsLeft > 0) && (
         <div className="qcard-meta qempty" style={{ padding: 8 }}>
           {!hires ? `harNES can’t read subagent activity for ${getAdapter(activeAgentId).label} yet.` : questEmptyText(followed)}
         </div>
@@ -1490,26 +1588,7 @@ export function QuestRail({
         </div>
       )}
 
-      {orphanPanels.map((o) => {
-        const ended = o.rows.filter((r) => r.standing === 'needs-you' && !r.kept)
-        const working = o.rows.filter((r) => r.standing === 'at-work' && !r.kept).length
-        const clear = picksOf(ended)
-        return (
-          <div key={o.id} className="qgroup qorphan" data-needs={ended.length + o.leftN > 0 ? '' : undefined}>
-            <div className="qgroup-head qsec-head">
-              <span className="qsec-word">{o.title}</span>
-              <span className="qorphan-n" data-rows={ended.length + working}>
-                {working > 0 && <span className="qgroup-n" style={{ color: 'var(--hn-working-text)' }} title={`${working} at work`}><span className="run-sq" aria-hidden="true" />{working}</span>}
-                {ended.length + o.leftN > 0 && <span className="qgroup-n" style={{ color: 'var(--hn-danger-text)' }} title={`${ended.length + o.leftN} ${ended.length + o.leftN === 1 ? 'needs' : 'need'} you`}>!{ended.length + o.leftN}</span>}
-              </span>
-              {clear.picks.length > 0 && <PaneClear sessionId={o.id} picks={clear.picks} onClear={(_, picks, e) => clearRows([o.id], picks, ended, e)} />}
-            </div>
-            {o.id === ORPHAN_UNKNOWN && <div className="qcard-peek qhow qorphan-why">harNES can't tell which pane started {o.rows.length === 1 ? 'this' : 'these'}.</div>}
-            {o.left && <div className="qattn">{o.left}</div>}
-            {o.rows.map(card)}
-          </div>
-        )
-      })}
+      {orphanPanels.filter((o) => o !== lead).map(orphanBox)}
 
       {/* AT THE FOOT, over the list, so nothing moves under the pointer when it comes or goes. */}
       {hidden > 0 && (

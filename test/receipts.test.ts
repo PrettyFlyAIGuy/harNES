@@ -88,7 +88,7 @@ describe('helperReceipt: by what proved the ending', () => {
   })
   it('a teammate whose shutdown its lead agreed: delivered; settled at a recorded quit; a launcher gone (session ended, process gone): none', () => {
     expect(helperReceipt(verdict({ by: 'team', state: 'stopped', at: T0 + 9 }))).toEqual({ state: 'delivered', at: T0 + 9 })
-    // The owner's own quit, on record: the warning named it, so it is settled then (the owner's rule, 2026-12-21).
+    // The owner's own quit, on record: the warning named it, so it is settled then.
     expect(helperReceipt(verdict({ state: 'stopped-on-quit', at: T0 }))).toEqual({ state: 'delivered', at: T0 })
     expect(helperReceipt(verdict({ state: 'session-ended' }))).toEqual({ state: 'none', at: null })
     expect(helperReceipt(verdict({ by: 'process', state: 'stopped' }))).toEqual({ state: 'none', at: null })

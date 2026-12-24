@@ -84,8 +84,10 @@ async function lastReads(pane: Leaving & Pick<Pane, 'slot' | 'cwd' | 'label'>, q
 }
 
 /** `by`: the owner closed it (EJECT, which says what is still at work), or it went by itself (its process ended). */
-export function paneRemoved(pane: Leaving & Pick<Pane, 'slot' | 'cwd' | 'label'>, deps: { quests: Pick<QuestStore, 'detachPane'>; events: Pick<EventBus, 'emit'> }, by: 'owner' | 'itself' = 'itself'): void {
+export function paneRemoved(pane: Leaving & Pick<Pane, 'slot' | 'cwd' | 'label'>, deps: { quests: Pick<QuestStore, 'detachPane'>; events: Pick<EventBus, 'emit'>; closed?: (label: string) => { at: number; over(kind: string, id: string): void; done(): void } }, by: 'owner' | 'itself' = 'itself', stopped: readonly number[] | null = null): void {
   const label = paneLabel(pane.slot, fallbackTitle(pane.cwd), pane.label)
+  // Before anything is detached: a row of it finds the close it belongs to (core/closedPanes).
+  const close = by === 'owner' ? deps.closed?.(label) : undefined
   // WHAT ITS ROWS SHOWED, not only what was stored: its own
   // session's and its earlier ones'. Read from the last reads; a disposed
   // watcher still answers.
@@ -98,8 +100,9 @@ export function paneRemoved(pane: Leaving & Pick<Pane, 'slot' | 'cwd' | 'label'>
     held.push(...s.held)
   }
   // ITS AGENT HAD DIED (Pane.diedAt): its helpers went with that, whoever closes the pane it left. They ask.
-  const n = deps.quests.detachPane(pane.id, label, { fresh, held }, pane.diedAt ? 'itself' : by)
+  const n = deps.quests.detachPane(pane.id, label, { fresh, held }, pane.diedAt ? 'itself' : by, close?.at)
   if (n > 0) log.info('quests-detached', { pane: pane.id, n })
-  deps.events.emit('pane-ejected', { paneId: pane.id, label, sessions: ejectedSessions(pane), cwd: pane.cwd, by, ...(pane.diedAt ? { died: pane.diedAt } : {}) })
+  deps.events.emit('pane-ejected', { paneId: pane.id, label, sessions: ejectedSessions(pane), cwd: pane.cwd, by, ...(stopped ? { stopped } : {}), ...(close ? { at: close.at, over: close.over } : {}), ...(pane.diedAt ? { died: pane.diedAt } : {}) })
+  close?.done()
   void lastReads(pane, deps.quests).catch((err) => log.warn('last-read-failed', { pane: pane.id, err: String(err) }))
 }

@@ -68,6 +68,7 @@ describe('what the row says', () => {
       '--model: used unless the pane has a model of its own (DEFAULT MODEL).',
     ])
     expect(startNotes(parseStart('claude-beta', CLAUDE), CLAUDE, false)).toEqual(['claude-beta is not on your PATH, so harNES starts claude.'])
+    expect(startNotes(parseStart('/nowhere/claude --verbose', CLAUDE), CLAUDE, false)).toEqual(['There is no program at /nowhere/claude, so harNES starts claude.'])
     expect(startNotes(parseStart('claude "x', CLAUDE), CLAUDE, null)[0]).toMatch(/not closed\. harNES starts plain claude\./)
   })
 })

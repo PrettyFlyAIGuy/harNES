@@ -79,7 +79,7 @@ describe('every channel', () => {
 
   it('has exactly one handler', () => {
     const r = router()
-    registerBoardIpc(r.ipc, { snapshot: vi.fn() as never, sessions: () => [], refreshModels: vi.fn(), checkStart: vi.fn(), dismissStartFailure: vi.fn(), tryStart: vi.fn() })
+    registerBoardIpc(r.ipc, { snapshot: vi.fn() as never, sessions: () => [], refreshModels: vi.fn(), checkStart: vi.fn(), dismissStartFailure: vi.fn(), dismissCutOff: vi.fn(), tryStart: vi.fn() })
     registerPanesIpc(r.ipc, panesHarness().deps)
     registerSystemIpc(r.ipc, systemHarness().deps)
     registerPrefsIpc(r.ipc, prefsHarness().deps)
@@ -97,7 +97,7 @@ describe('reading the board', () => {
     const checkStart = vi.fn(async () => ({ line: 'x', error: null, suggestion: null, notes: [] }))
     const dismissStartFailure = vi.fn()
     const tryStart = vi.fn(async () => {})
-    registerBoardIpc(r.ipc, { snapshot: () => 'snap' as never, sessions: () => [], refreshModels, checkStart, dismissStartFailure, tryStart })
+    registerBoardIpc(r.ipc, { snapshot: () => 'snap' as never, sessions: () => [], refreshModels, checkStart, dismissStartFailure, dismissCutOff: vi.fn(), tryStart })
     expect(r.call(CH.getSnapshot)).toBe('snap')
     expect(r.call(CH.refreshModels)).toBe('done')
     // A START line is asked about as text, cut to the setting's own limit.
@@ -283,6 +283,16 @@ describe('the stage', () => {
     call(CH.setActive, 'a'); call(CH.togglePin, 'b')
     expect([...board.stage.pinned]).toEqual(['b'])
     expect(deps.push).toHaveBeenCalled()
+  })
+  it('SPLIT answers whether anything changed: a full stage holds no more', () => {
+    const { call, board } = panesHarness()
+    board.stage = { active: 'a', pinned: ['b', 'c'] }
+    expect(call(CH.togglePin, 'a')).toBe(true)
+    expect(board.stage.pinned).toEqual(['b', 'c', 'a'])
+    expect(call(CH.togglePin, 'a')).toBe(true)
+    board.stage = { active: 'a', pinned: ['b', 'c', 'd'] }
+    expect(call(CH.togglePin, 'a')).toBe(false)
+    expect(board.stage.pinned).toEqual(['b', 'c', 'd'])
   })
   it('marks a pane seen', () => {
     const p = makePane({ id: 'a', seenAt: 1 })

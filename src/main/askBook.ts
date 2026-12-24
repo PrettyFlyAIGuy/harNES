@@ -12,6 +12,11 @@
  *             at work, or its card still says WORKING for something else, for
  *             COLLECT_GRACE_MS at most. And COLLECT_SETTLE_MS in any case: an
  *             idle agent is told a moment after the job ends.
+ *   reading   it ended before harNES started, and the chats that say whether its agent was told are not read to the
+ *             end (main/deciding). After an update every chat is read again from its first line, and 57 quests asked at
+ *             once, nearly all told long ago (2026-12-23). It asks when they are read, cannot be read, or the reading
+ *             gets nowhere. What harNES saw at work since it started never waits for this, nor one that has asked
+ *             before with its chats read (`read`).
  *   asks      nobody will collect it now. Its pane at work again: it waits
  *             again, and asks afresh when that stops, the old look forgotten.
  *   filed     looked at a day ago. That is the end of it.
@@ -27,14 +32,15 @@
 import { askKey, COLLECT_GRACE_MS, COLLECT_SETTLE_MS, questAskFrom, questEndAt, QUEST_FRESH_MS, questStanding, type QuestAsk, type QuestAsks } from '@core/questView'
 import { helperId } from '@core/quests'
 import type { MercList } from '@core/subagents'
+import { DecidingPace, type Deciding } from './deciding'
 import type { Mercenary } from '@shared/types'
 
 /** At most this many filed ones are kept beside the unanswered (bounded). */
 export const ASKS_MAX = 5_000
 
-export type AskState = 'open' | 'waits' | 'asks' | 'filed'
-/** `since`: when it came to this state. `looked`: the owner's first look since it began to ask. `seen`: when a list last named it. */
-export interface SavedAsk { key: string; state: AskState; since: number; looked: number | null; place: string; seen: number }
+export type AskState = 'open' | 'waits' | 'reading' | 'asks' | 'filed'
+/** `since`: when it came to this state. `looked`: the owner's first look since it began to ask. `seen`: when a list last named it. `read`: it asked with its chats read. */
+export interface SavedAsk { key: string; state: AskState; since: number; looked: number | null; place: string; seen: number; read?: true }
 type Ask = Omit<SavedAsk, 'key'>
 
 /** A pane and the conversation it is on; `''` when it has none harNES can name. */
@@ -56,7 +62,7 @@ export class AskBook {
   private stopped = new Map<string, number>()
 
   /**
-   * `before`: THE UPGRADE RULE (the owner's, 2026-12-21). At the first start of
+   * `before`: THE UPGRADE RULE. At the first start of
    * a version that keeps this book, what had ended more than a day earlier is
    * filed, whether the version before still listed it or not. Null: no such start.
    */
@@ -64,8 +70,28 @@ export class AskBook {
     for (const { key, ...a } of saved) this.asks.set(key, a)
   }
 
-  /** One place's lists as just published. `card`: its card says WORKING; `agent`: the agent itself is at work. Returns whether anything changed. */
-  note(place: string, lists: readonly MercList[], card: boolean, now: number, agent = card): boolean {
+  /** Since when a quest that was `reading` is decided, by key: what one reader found (a helper its lead stopped) another needs a look to use. */
+  private readonly decided = new Map<string, number>()
+  private readonly pace = new DecidingPace()
+  /** When harNES started, on the clock the ends are dated by: what is older is known only from the records. */
+  private from = -Infinity
+  private steady = 0
+  /** This run's start, and a clock nobody sets back. The wall clock set back: the start goes back with it, or what ends from then on would read as old. */
+  began(at: number, now: number, steady: number): void {
+    this.from = Math.min(this.from === -Infinity ? at : this.from, now)
+    this.steady = steady
+  }
+
+  /** Those that ask because their chat cannot be read. */
+  unreadable(): string[] {
+    return [...this.pace.blocked].filter((k) => this.asks.get(k)?.state === 'asks')
+  }
+
+  /**
+   * One place's lists as just published. `card`: its card says WORKING; `agent`: the agent itself is at work; `deciding`:
+   * what is still to be read before anybody can say whether a quest's agent was told. Returns whether anything changed.
+   */
+  note(place: string, lists: readonly MercList[], card: boolean, now: number, agent = card, deciding: (kind: string, m: Mercenary) => Deciding | null = () => null): boolean {
     if (agent) this.stopped.delete(place)
     else if (!this.stopped.has(place)) this.stopped.set(place, now)
     // MAY ITS AGENT STILL COLLECT WHAT ENDED AT `ended`? While it is at work; and while its card says WORKING for
@@ -103,6 +129,10 @@ export class AskBook {
           if (a) { this.asks.delete(key); changed = true }
           continue
         }
+        // KNOWN ONLY FROM RECORDS NOT READ YET: nothing since harNES started says it was at work, and it has not asked with them read.
+        const last = questEndAt(m) ?? questAskFrom(m)
+        const unread = a?.read || a?.state === 'filed' ? null : deciding(l.kind.replace(/^\u0000/, ''), m)
+        const quiet = unread !== null && last !== null && Math.max(last, m.aliveAt ?? last) < this.from && this.pace.holds(key, unread, this.steady)
         if (!a) {
           const from = questAskFrom(m)
           if (!wasOpen && from !== null && now - from >= QUEST_FRESH_MS) continue
@@ -120,11 +150,26 @@ export class AskBook {
           this.asks.set(key, a)
           changed = true
           // Met already over: whoever could have been told has been, or will not be.
-          if (!wasOpen && !collects(now)) a.state = 'asks'
+          if (quiet) a.state = 'reading'
+          else if (!wasOpen && !collects(now)) Object.assign(a, { state: 'asks' }, unread ? {} : { read: true })
           continue
         }
         a.seen = now
         if (a.state === 'filed') continue
+        if (quiet) {
+          this.decided.delete(key)
+          if (a.state !== 'reading') { a.state = 'reading'; changed = true }
+          continue
+        }
+        if (a.state === 'reading') {
+          if (!this.decided.has(key)) this.decided.set(key, now)
+          if (!this.pace.blocked.has(key) && within(this.decided.get(key)!, now, COLLECT_SETTLE_MS)) continue
+          this.decided.delete(key)
+          // One the owner has looked at asks as it did, its look kept; any other as one that has waited since it was first met.
+          a.state = a.looked !== null ? 'asks' : 'waits'
+          changed = true
+        }
+        if (!unread) this.pace.forget(key)
         if (a.state === 'asks' && a.looked !== null && now - a.looked >= QUEST_FRESH_MS) {
           a.state = 'filed'
           changed = true
@@ -134,6 +179,7 @@ export class AskBook {
         const settling = a.state === 'waits' && within(a.since, now, COLLECT_SETTLE_MS)
         const next = waits || settling ? 'waits' : 'asks'
         if (next !== a.state) { Object.assign(a, { state: next, since: now, looked: null }); changed = true }
+        if (next === 'asks' && !unread && !a.read) { a.read = true; changed = true }
       }
     }
     if (changed) this.index = null
@@ -204,13 +250,13 @@ export class AskBook {
   /** What `view` says of one, without the rest. */
   said(key: string): QuestAsk | undefined {
     const a = this.asks.get(key)
-    return !a || a.state === 'open' ? undefined : a.state === 'waits' ? null : a.state === 'filed' ? 'filed' : a.since
+    return !a || a.state === 'open' ? undefined : a.state === 'waits' ? null : a.state === 'filed' || a.state === 'reading' ? a.state : a.since
   }
 
   /** What the window draws by: null while it waits, since when it asks, or filed. */
   view(): QuestAsks {
-    const out: Record<string, number | null | 'filed'> = {}
-    for (const [k, a] of this.asks) if (a.state !== 'open') out[k] = a.state === 'waits' ? null : a.state === 'filed' ? 'filed' : a.since
+    const out: Record<string, QuestAsk> = {}
+    for (const [k, a] of this.asks) if (a.state !== 'open') out[k] = a.state === 'waits' ? null : a.state === 'filed' || a.state === 'reading' ? a.state : a.since
     return out
   }
 
@@ -231,7 +277,7 @@ function bounded(all: SavedAsk[]): SavedAsk[] {
   return [...rest, ...filed.slice(0, Math.max(0, ASKS_MAX - rest.length))]
 }
 
-const STATES: ReadonlySet<unknown> = new Set(['open', 'waits', 'asks', 'filed'])
+const STATES: ReadonlySet<unknown> = new Set(['open', 'waits', 'reading', 'asks', 'filed'])
 /** Saved asks from anywhere off disk. */
 export function cleanAsks(v: unknown): SavedAsk[] {
   if (!Array.isArray(v)) return []
@@ -239,7 +285,7 @@ export function cleanAsks(v: unknown): SavedAsk[] {
   return bounded(v.filter((x): x is SavedAsk => {
     const a = x as SavedAsk | null
     return !!a && typeof a === 'object' && typeof a.key === 'string' && STATES.has(a.state) && num(a.since) && (a.looked === null || num(a.looked)) && typeof a.place === 'string' && num(a.seen)
-  }).map(({ key, state, since, looked, place, seen }) => ({ key, state, since, looked, place, seen })))
+  }).map(({ key, state, since, looked, place, seen, read }) => ({ key, state, since, looked, place, seen, ...(read === true ? { read } : {}) })))
 }
 
 /** A quest's row that could be read in the quest log (core/questView askKey), and since when without a break. */

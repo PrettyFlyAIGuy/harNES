@@ -19,8 +19,13 @@ export const MAX_VISIBLE = 4
 export interface StageState {
   /** The session on the stage now. Null only when the party is empty. */
   active: string | null
-  /** Pinned sessions, in the order they were pinned. Never contains `active`. */
+  /** Held open (SPLIT), in that order. The active one is in it while it is held (isHeld). */
   pinned: string[]
+  /**
+   * In sight, not held: the pane you left by going to another one that was
+   * already on the stage. The next pane you open from outside takes its place.
+   */
+  beside?: string[]
 }
 
 export const EMPTY_STAGE: StageState = { active: null, pinned: [] }
@@ -29,21 +34,22 @@ export const EMPTY_STAGE: StageState = { active: null, pinned: [] }
 export function visiblePanes(stage: StageState): string[] {
   const out: string[] = []
   if (stage.active) out.push(stage.active)
-  for (const id of stage.pinned) {
+  for (const id of [...stage.pinned, ...(stage.beside ?? [])]) {
     if (id !== stage.active && !out.includes(id)) out.push(id)
   }
   return out.slice(0, MAX_VISIBLE)
 }
 
 /**
- * WHOSE PLACE A NEW PANE TAKES when it is made active: the active pane's, unless
- * that one is pinned and stays, which gives every pane a new size. Null then, and
+ * WHOSE PLACE A NEW PANE TAKES when it is made active: that of the one pane in sight
+ * that is not held. With none, or two, which gives every pane a new size. Null then, and
  * for a pane already in sight. The new one is as large as this one is now: main
  * starts its process at that size, and the window draws its first output at it.
  */
 export function takesPlaceOf(stage: StageState, id: string): string | null {
-  const on = stage.active
-  return on !== null && on !== id && !stage.pinned.includes(on) && !stage.pinned.includes(id) ? on : null
+  const seen = visiblePanes(stage)
+  const leaves = seen.filter((x) => !stage.pinned.includes(x))
+  return leaves.length === 1 && !seen.includes(id) ? leaves[0]! : null
 }
 
 /** A process starts at this size when nothing is known of its pane's, and so does its terminal in the window. */
@@ -54,6 +60,11 @@ export function isVisible(stage: StageState, sessionId: string): boolean {
   return visiblePanes(stage).includes(sessionId)
 }
 
+/** `beside` is there only while somebody is in it. */
+function withBeside(stage: StageState, beside: readonly string[] = []): StageState {
+  return beside.length > 0 ? { active: stage.active, pinned: stage.pinned, beside: [...beside] } : { active: stage.active, pinned: stage.pinned }
+}
+
 /** How many more panes can be pinned before the stage is full. */
 export function remainingSlots(stage: StageState): number {
   return Math.max(0, MAX_VISIBLE - visiblePanes(stage).length)
@@ -62,16 +73,17 @@ export function remainingSlots(stage: StageState): number {
 /**
  * Bring a session to the stage.
  *
+ * ONE ALREADY IN SIGHT ONLY GETS THE KEYBOARD: every pane stays, and what is held
+ * stays held. A click into the second of two panes used to close the first.
+ *
  * The outgoing active pane is NOT auto-pinned - staying visible is something you
  * ask for, and silently keeping panes around is how a stage fills up by accident.
  */
 export function setActive(stage: StageState, sessionId: string): StageState {
-  if (!sessionId) return stage
-  return {
-    active: sessionId,
-    // A pinned session that becomes active leaves the pinned list; it is on stage now.
-    pinned: stage.pinned.filter((id) => id !== sessionId),
-  }
+  if (!sessionId || sessionId === stage.active) return stage
+  const seen = visiblePanes(stage)
+  if (!seen.includes(sessionId)) return { active: sessionId, pinned: stage.pinned.filter((id) => id !== sessionId) }
+  return withBeside({ active: sessionId, pinned: stage.pinned }, seen.filter((id) => id !== sessionId && !stage.pinned.includes(id)))
 }
 
 /**
@@ -81,23 +93,30 @@ export function setActive(stage: StageState, sessionId: string): StageState {
 export function pin(stage: StageState, sessionId: string): StageState {
   if (!sessionId) return stage
   if (stage.pinned.includes(sessionId)) return stage
-  if (sessionId === stage.active) {
-    // Pinning the active pane means "keep it when I move on".
-    if (remainingSlots(stage) <= 0) return stage
-    return { active: stage.active, pinned: [...stage.pinned, sessionId] }
-  }
+  // Pinning the active pane means "keep it when I move on".
   if (remainingSlots(stage) <= 0) return stage
-  return { active: stage.active, pinned: [...stage.pinned, sessionId] }
+  return withBeside({ active: stage.active, pinned: [...stage.pinned, sessionId] }, stage.beside?.filter((id) => id !== sessionId))
 }
 
+/** Letting the active pane go also closes what stood beside it only because of that: this is the way back to one pane. */
 export function unpin(stage: StageState, sessionId: string): StageState {
   if (!stage.pinned.includes(sessionId)) return stage
-  return { active: stage.active, pinned: stage.pinned.filter((id) => id !== sessionId) }
+  return withBeside({ active: stage.active, pinned: stage.pinned.filter((id) => id !== sessionId) }, sessionId === stage.active ? [] : stage.beside)
 }
 
 export function togglePin(stage: StageState, sessionId: string): StageState {
   return stage.pinned.includes(sessionId) ? unpin(stage, sessionId) : pin(stage, sessionId)
 }
+
+/** Is the active pane held open (SPLIT), so that it stays when another card is clicked? */
+export function isHeld(stage: StageState): boolean {
+  return stage.active !== null && stage.pinned.includes(stage.active)
+}
+
+/** Under the title of a held pane until there is a second one: until then nothing else on the stage has moved. */
+export const HELD_ALONE = ['Held open.', 'Click another card to put it beside this one.'] as const
+/** SPLIT on a full stage holds nothing, and says so. */
+export const STAGE_FULL = 'Four panes is the most. This one is not held.'
 
 /**
  * Drop a session that no longer exists.
@@ -107,12 +126,13 @@ export function togglePin(stage: StageState, sessionId: string): StageState {
  */
 export function removeSession(stage: StageState, sessionId: string, fallback?: string | null): StageState {
   const pinned = stage.pinned.filter((id) => id !== sessionId)
-  if (stage.active !== sessionId) return { active: stage.active, pinned }
-  const promoted = pinned[0] ?? fallback ?? null
-  return {
+  const beside = (stage.beside ?? []).filter((id) => id !== sessionId)
+  if (stage.active !== sessionId) return withBeside({ active: stage.active, pinned }, beside)
+  const promoted = pinned[0] ?? beside[0] ?? fallback ?? null
+  return withBeside({
     active: promoted,
     pinned: promoted !== null ? pinned.filter((id) => id !== promoted) : pinned,
-  }
+  }, beside.filter((id) => id !== promoted))
 }
 
 /**
@@ -123,8 +143,11 @@ export function removeSession(stage: StageState, sessionId: string, fallback?: s
 export function reconcile(stage: StageState, liveSessionIds: string[]): StageState {
   const live = new Set(liveSessionIds)
   const pinned = stage.pinned.filter((id) => live.has(id))
-  const active = stage.active && live.has(stage.active) ? stage.active : (pinned[0] ?? liveSessionIds[0] ?? null)
-  return { active, pinned: pinned.filter((id) => id !== active) }
+  const beside = (stage.beside ?? []).filter((id) => live.has(id))
+  const active = stage.active && live.has(stage.active) ? stage.active : (pinned[0] ?? beside[0] ?? liveSessionIds[0] ?? null)
+  // Still the active one, and held: it stays held. One promoted to the stage is not.
+  const held = active === stage.active
+  return withBeside({ active, pinned: held ? pinned : pinned.filter((id) => id !== active) }, beside.filter((id) => id !== active))
 }
 
 /**
@@ -144,7 +167,7 @@ export function withCompanions(stage: StageState, groups: readonly PaneGroup[]):
   if (!g) return stage
   const partners = g.memberIds.filter((id) => id !== stage.active)
   if (partners.length === 0) return stage
-  return { active: stage.active, pinned: [...partners, ...stage.pinned.filter((id) => !partners.includes(id))] }
+  return withBeside({ active: stage.active, pinned: [...partners, ...stage.pinned.filter((id) => !partners.includes(id))] }, stage.beside?.filter((id) => !partners.includes(id)))
 }
 
 /**
@@ -158,7 +181,17 @@ export function withCompanions(stage: StageState, groups: readonly PaneGroup[]):
 export function dropCompanionPins(stage: StageState, groups: readonly PaneGroup[]): StageState {
   const governed = new Set(groups.filter((g) => g.sharesStage && g.memberIds.length > 1).flatMap((g) => g.memberIds))
   const pinned = stage.pinned.filter((id) => !governed.has(id))
-  return pinned.length === stage.pinned.length ? stage : { active: stage.active, pinned }
+  return pinned.length === stage.pinned.length ? stage : withBeside({ active: stage.active, pinned }, stage.beside)
+}
+
+/**
+ * THE ORDER THEY ARE DRAWN IN: as they were while the same panes are there, so the
+ * one you click does not change places under the pointer. Of three, the active one
+ * has the wide place and goes there.
+ */
+export function drawnOrder(was: readonly string[], now: string[]): string[] {
+  const same = now.length !== 3 && was.length === now.length && now.every((id) => was.includes(id))
+  return same ? [...was] : now
 }
 
 /** Cycle the stage through the party - the TAB binding. */

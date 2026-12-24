@@ -316,9 +316,9 @@ describe('CLOSED PANES: quests whose pane is closed or unknown', () => {
   it('FIND finds it by its name and by the quest log\'s own box names; other words leave it out', () => {
     // The box is typed into, so the rule is read from the words the rail matches it on.
     const src = readFileSync(new URL('../src/renderer/components/PartyRail.tsx', import.meta.url), 'utf8')
-    expect(src).toContain("railMatches(find.words, [title, 'PANE CLOSED', 'UNKNOWN PANE'])")
-    for (const q of ['unknown', 'closed', 'panes']) expect(railMatches(q, [closedTitle, 'PANE CLOSED', 'UNKNOWN PANE']), q).toBe(true)
-    expect(railMatches('tidepool', [closedTitle, 'PANE CLOSED', 'UNKNOWN PANE'])).toBe(false)
+    expect(src).toContain("railMatches(find.words, [title, 'CLOSED PANE'])")
+    for (const q of ['unknown', 'closed', 'pane closed']) expect(railMatches(q, [closedTitle, 'CLOSED PANE']), q).toBe(true)
+    expect(railMatches('tidepool', [closedTitle, 'CLOSED PANE'])).toBe(false)
   })
   it('is not there when no such quest needs you', () => {
     expect(drawRail(panes(), { needs: turnOf(0) })).not.toContain(`>${closedTitle}<`)

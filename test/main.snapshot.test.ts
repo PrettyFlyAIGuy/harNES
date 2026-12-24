@@ -18,17 +18,14 @@ const reading = (over: object = {}) => ({
 }) as Pane['lastReading']
 
 describe('resumableShell', () => {
-  it('an agent found in a terminal, with its transcript, can come back', () => {
+  it('a terminal with an agent in front of it, whether or not its chat is known', () => {
     expect(resumableShell(makePane({ id: 'a', kind: 'shell', running: 'claude', adoptedId: 's1' }))).toBe(true)
+    expect(resumableShell(makePane({ id: 'a', kind: 'shell', running: 'claude' }))).toBe(true)
+    expect(resumableShell(makePane({ id: 'a', kind: 'shell', running: 'codex', agentId: 'codex' }))).toBe(true)
   })
-  it('nothing running means nothing to resume', () => {
+  it('never one whose agent has gone, or that runs a job', () => {
     expect(resumableShell(makePane({ id: 'a', kind: 'shell', adoptedId: 's1' }))).toBe(false)
-  })
-  it('no transcript found means no session to name', () => {
-    expect(resumableShell(makePane({ id: 'a', kind: 'shell', running: 'claude' }))).toBe(false)
-  })
-  it('an agent that cannot be told which session to open stays session-only', () => {
-    expect(resumableShell(makePane({ id: 'a', kind: 'shell', running: 'codex', adoptedId: 's1', agentId: 'codex' }))).toBe(false)
+    expect(resumableShell(makePane({ id: 'a', kind: 'shell', running: 'codex', agentId: 'codex', agentJob: true }))).toBe(false)
   })
 })
 

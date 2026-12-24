@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { Arrival, Presses, forKept, tooEarly, SURFACES, UNSEEN_MS, type PressEvent, agentHears, behind, covered, isHarnesKey, mayTakeFocus, takeFocus, typingInHarnes } from '../src/renderer/keyboard'
+import { Arrival, Presses, tooEarly, SURFACES, UNSEEN_MS, type PressEvent, agentHears, behind, covered, isHarnesKey, mayTakeFocus, takeFocus, typingInHarnes } from '../src/renderer/keyboard'
 import { SHORTCUTS, boardKey, goesOnHeld } from '@core/boardKeys'
 import { atQuestion, boxInSight, keysAnswer } from '@core/cast'
 
@@ -177,22 +177,16 @@ describe('no key answers a question nobody has seen yet', () => {
   const KEYS = ['1', '2', 'y', 'a', 'n', 'Enter', 'Escape', ' ', 'Tab', 'ArrowDown', 'Backspace']
   const just = () => { const a = new Arrival(); a.came('p', 1_000); return a }
 
-  it('ONE RULE for a pane that is asking: no key, no text, and nothing kept while it opened', () => {
+  it('ONE RULE for a pane that is asking: no key and no text', () => {
     const asks = known({ answers: true })
     for (const k of [...KEYS, null]) {
       expect(tooEarly(k, 'p', 1_500, just(), asks), `${k}`).toBe(true)
       expect(tooEarly(k, 'p', 2_000, just(), asks), `${k}, a second later`).toBe(false)
     }
-    for (const waited of [false, true]) expect(forKept('p', asks, waited)).toBe('drop')
   })
-  it('a pane at its prompt loses nothing of either', () => {
+  it('a pane at its prompt loses nothing', () => {
     const idle = known({ ready: true })
     for (const k of [...KEYS, null]) expect(tooEarly(k, 'p', 1_001, just(), idle), `${k}`).toBe(false)
-    expect(forKept('p', idle, false)).toBe('type')
-  })
-  it('one that has drawn neither yet is waited for, and never typed into blind', () => {
-    expect(forKept('p', known({}), false)).toBe('wait')
-    expect(forKept('p', known({}), true)).toBe('drop')
   })
   it('a chord with command, control Tab and a bare modifier are never asked about', () => {
     const p = new Presses()
@@ -371,4 +365,27 @@ it('no terminal is focused past the rule', () => {
   expect(handler).toContain('if (!again || !agentHears(e, document)) return agentHears(e, document)')
   expect(stage).toContain('term.focus = () => takeFocus(sessionId, focus)')
   expect(covered(page([]))).toBe(false)
+})
+
+describe('the intro lets go of the keyboard at its last button, not when its picture is gone', () => {
+  const src = (f: string): string => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8')
+  const intro = src('features/intro/renderer.tsx')
+  const letGo = /letGo: \(\) => \{[\s\S]*?return true/.exec(intro)?.[0] ?? ''
+  // For the 0.6 s in which it still grows, a role="dialog" left on it kept the new pane from the
+  // keyboard, and a new user's first letters went nowhere.
+  it('nothing on it counts as something open any more, by the time the board looks', () => {
+    const root = /createPortal\(<div ([^>]*)>/.exec(intro)![1]!
+    for (const attribute of ['role', 'aria-modal']) {
+      expect(root).toContain(`${attribute}="`)
+      const off = letGo.indexOf(`removeAttribute('${attribute}')`)
+      expect(off, attribute).toBeGreaterThan(-1)
+      expect(off, attribute).toBeLessThan(letGo.indexOf("dataset['leaving']"))
+    }
+    expect(letGo.indexOf('leaveTo(id)')).toBeGreaterThan(-1)
+  })
+  it('its own rule knows that it leaves, and the board is told', () => {
+    const own = SURFACES.filter((s) => s.selector.includes('.intro')).map((s) => s.selector)
+    expect(own).toEqual(['.intro:not([data-leaving])'])
+    expect(src('renderer/keyboard.ts')).toMatch(/attributeFilter: \[[^\]]*'data-leaving'/)
+  })
 })

@@ -49,6 +49,7 @@ import type { MercList } from '@core/subagents'
 import type { QuestAsk, QuestAsks } from '@core/questView'
 import { QUEST_FRESH_MS } from '@core/questView'
 import { AskBook, cleanAsks, type SavedAsk } from './askBook'
+import type { Deciding } from './deciding'
 import { log } from './log'
 
 export const QUESTS_FILE_VERSION = 2
@@ -482,7 +483,7 @@ export class QuestStore {
     const settled = reconcileSource(saved, observed, { complete, now: this.now(), teardowns: this.teardownList, live: (p) => !this.gonePanes.has(p) })
     // NAMING A PANE THAT LEFT: detached as its removal would have.
     let records = settled.records
-    for (const [p, { label }] of this.gonePanes) if (records.some((r) => r.paneId === p && r.detachedAt === null)) records = detachPane(records, p, label, this.now(), this.awaits)
+    for (const [p, { label, at }] of this.gonePanes) if (records.some((r) => r.paneId === p && r.detachedAt === null)) records = detachPane(records, p, label, at, this.awaits)
     const left = new Set(records.map(questKey))
     const shown = settled.shown.filter((r) => left.has(questKey(r)))
     const keep = new Set(records.map(questKey))
@@ -631,12 +632,22 @@ export class QuestStore {
     this.touch()
   }
 
-  stoppedByLead(sessionId: string, nativeId: string, profile: string | null | undefined): number | null {
+  /** When each session's helpers were stopped, as its transcript says (core/subagents helperStops), by session and helper. In memory: read again with it. */
+  private readonly leadStops = new Map<string, Map<string, number[]>>()
+  noteHelperStops(sessionId: string, profile: string | null, stops: Map<string, number[]>): void {
+    if (stops.size) this.leadStops.set(readerKey(sessionId, profile), stops)
+  }
+
+  /** `about`: of several stops, the one nearest to this time is meant (a helper can be stopped and woken again). */
+  stoppedByLead(sessionId: string, nativeId: string, profile: string | null | undefined, about: number | null = null): number | null {
+    const all: number[] = []
     for (const r of profile === undefined ? this.records.values() : this.sessionRecords(sessionId, profile)) {
       if (r.kind !== 'helper' || r.sessionId !== sessionId || r.nativeId !== nativeId) continue
-      if ((r.state === 'killed' || (r.state === 'stopped' && r.cause !== SESSION_ENDED_CAUSE && r.cause !== PANE_CLOSED_CAUSE)) && r.endedAt !== null) return r.endedAt
+      if ((r.state === 'killed' || (r.state === 'stopped' && r.cause !== SESSION_ENDED_CAUSE && r.cause !== PANE_CLOSED_CAUSE)) && r.endedAt !== null) all.push(r.endedAt)
     }
-    return null
+    for (const [k, by] of this.leadStops) if (profile === undefined ? k.endsWith(`|${sessionId}`) : k === readerKey(sessionId, profile)) all.push(...(by.get(nativeId) ?? []))
+    if (about === null) return all[0] ?? null
+    return all.length ? all.reduce((a, b) => (Math.abs(b - about) < Math.abs(a - about) ? b : a)) : null
   }
 
   // --- the sessions followed (main/owedReads) ----------------------------------
@@ -867,10 +878,10 @@ export class QuestStore {
   }
 
   /** The pane closed: its outstanding helpers are DETACHED, its finished ones let go. */
-  detachPane(paneId: string, label: string | null, shown: { fresh: readonly QuestRecord[]; held: readonly string[] } = { fresh: [], held: [] }, by: 'owner' | 'itself' = 'itself'): number {
+  detachPane(paneId: string, label: string | null, shown: { fresh: readonly QuestRecord[]; held: readonly string[] } = { fresh: [], held: [] }, by: 'owner' | 'itself' = 'itself', at: number = this.now()): number {
     // The clock set back since: this run began before now.
     this.startedAt = Math.min(this.startedAt, this.now())
-    this.gonePanes.set(paneId, { label, at: this.now(), by })
+    this.gonePanes.set(paneId, { label, at, by })
     // WHAT THE PANE SHOWED, NOT ONLY WHAT WAS STORED: a helper drawn
     // at work from a read not yet whole was never written; it is taken in as
     // drawn, held. A stored record drawn held keeps that. Owner marks on its
@@ -890,8 +901,8 @@ export class QuestStore {
       const r = this.records.get(k)
       if (r && (r.paneId === paneId || ownerless(r)) && isActive(r) && r.extra?.['held'] !== true) this.put({ ...r, extra: { ...(r.extra ?? {}), held: true } })
     }
-    const before = this.all().filter((r) => r.kind === 'helper').map((r) => (by === 'owner' && r.paneId === paneId && r.detachedAt === null ? closedByOwner(r, this.now(), this.startedAt) : r))
-    const after = detachPane(before, paneId, label, this.now(), this.awaits)
+    const before = this.all().filter((r) => r.kind === 'helper').map((r) => (by === 'owner' && r.paneId === paneId && r.detachedAt === null ? closedByOwner(r, at, this.startedAt) : r))
+    const after = detachPane(before, paneId, label, at, this.awaits)
     const kept = new Set(after.map(questKey))
     let n = 0
     for (const r of before) if (!kept.has(questKey(r))) this.drop(questKey(r))
@@ -1035,14 +1046,21 @@ export class QuestStore {
    * tick: what ended uncollected starts asking for the owner when its pane
    * stops (main/askBook). Returns whether the board has something new to say.
    */
-  noteAsks(panes: Iterable<{ id: string; lists: readonly MercList[]; working: boolean; agent?: boolean }>, on: ReadonlySet<string>): boolean {
+  noteAsks(panes: Iterable<{ id: string; lists: readonly MercList[]; working: boolean; agent?: boolean; deciding?: (kind: string, m: Mercenary) => Deciding | null }>, on: ReadonlySet<string> | null, run?: { startedAt: number; steady: number }): boolean {
     const now = this.now()
-    let changed = this.asks.settle(on, now)
-    for (const p of panes) if (this.asks.note(p.id, p.lists, p.working, now, p.agent)) changed = true
-    if (this.asks.sweep(now)) changed = true
+    if (run) this.asks.began(run.startedAt, now, run.steady)
+    // The board still coming back (`on` null): what is missing is not gone.
+    let changed = on ? this.asks.settle(on, now) : false
+    for (const p of panes) if (this.asks.note(p.id, p.lists, p.working, now, p.agent, p.deciding)) changed = true
+    if (on && this.asks.sweep(now)) changed = true
     if (changed) this.asksVersion += 1
     if (changed) this.touch()
     return changed
+  }
+
+  /** Those that ask because their chat cannot be read (main/deciding), by askKey. */
+  unreadable(): string[] {
+    return this.asks.unreadable()
   }
 
   /** The owner looked at these quests (core/questView askKey). Returns whether it changed anything. */
@@ -1221,8 +1239,8 @@ export function setBoardQuests(store: QuestStore | null): void {
  * notice, a shutdown it agreed to), or null. For features: what the helper had
  * running went with it. `profile` undefined: its pane is gone, so any account's.
  */
-export function helperStoppedAt(sessionId: string, agentId: string, profile: string | null | undefined): number | null {
-  return boardQuests ? boardQuests.stoppedByLead(sessionId, helperId(agentId), profile) : null
+export function helperStoppedAt(sessionId: string, agentId: string, profile: string | null | undefined, about: number | null = null): number | null {
+  return boardQuests ? boardQuests.stoppedByLead(sessionId, helperId(agentId), profile, about) : null
 }
 
 /** Has the owner yet to look at this command or job (main/askBook awaits)? For features: it stays listed until then. False with no board. */

@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Part } from './Part'
 import { Stage } from './Stage'
-import { GRID_GAP, gridFor, visiblePanes, type StageState } from '@core/stage'
+import { GRID_GAP, drawnOrder, gridFor, isHeld, visiblePanes, type StageState } from '@core/stage'
 import type { TerminalFontSetting } from '@core/theme'
 import type { Session, StagePane, Terminal } from '@shared/types'
 
@@ -57,7 +57,9 @@ export function StageArea({
   /** The active pane's own ▾ menu items. See Stage.menuItems. */
   menuItems?: React.ReactNode
 }) {
-  const ids = visiblePanes(stage)
+  const drawn = useRef<string[]>([])
+  const ids = drawnOrder(drawn.current, visiblePanes(stage))
+  useEffect(() => { drawn.current = ids })
   const gridRef = useRef<HTMLDivElement | null>(null)
   /** The stage's width, for gridFor's one-column fallback. */
   const [width, setWidth] = useState(0)
@@ -161,6 +163,7 @@ export function StageArea({
             terminalFontSize={terminalFontSize}
             pinned={s.id !== stage.active}
             split={split}
+            held={s.id === stage.active && isHeld(stage)}
             spellBar={s.id === stage.active ? spellBar : undefined}
             zoom={s.id === stage.active ? zoom : undefined}
             eject={s.id === stage.active ? eject : undefined}

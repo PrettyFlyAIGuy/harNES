@@ -5,6 +5,7 @@
  */
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
+import type { MenuItemConstructorOptions } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const made: FakeWindow[] = []
@@ -150,12 +151,21 @@ describe('closing the window', () => {
 })
 
 describe('the menu bar', () => {
-  const roles = (dev: boolean) => menuTemplate(dev).flatMap((m) => [m.role, ...(Array.isArray(m.submenu) ? m.submenu.map((s) => s.role) : [])])
+  const roles = (dev: boolean) => menuTemplate(dev, () => {}).flatMap((m) => [m.role, ...(Array.isArray(m.submenu) ? m.submenu.map((s) => s.role) : [])])
   it('nothing in it reloads, closes the window or opens developer tools', () => {
     for (const bad of ['reload', 'forceReload', 'toggleDevTools', 'close', 'viewMenu', 'fileMenu', 'windowMenu']) expect(roles(false)).not.toContain(bad)
   })
   it('copy, paste, undo, minimise, hide and quit are still there', () => {
     for (const good of ['appMenu', 'editMenu', 'minimize']) expect(roles(false)).toContain(good)
+  })
+  it('About harNES is the first item and opens harNES\'s own window; the rest of the app menu is the Mac\'s usual', () => {
+    const about = vi.fn()
+    const items = menuTemplate(false, about)[0]!.submenu as MenuItemConstructorOptions[]
+    expect(items[0]!.label).toBe('About harNES')
+    expect(items.map((i) => i.role).filter(Boolean)).toEqual(['services', 'hide', 'hideOthers', 'unhide', 'quit'])
+    expect(items.filter((i) => i.role === 'hide' || i.role === 'quit').map((i) => i.label)).toEqual(['Hide harNES', 'Quit harNES'])
+    ;(items[0]!.click as () => void)()
+    expect(about).toHaveBeenCalledTimes(1)
   })
   it('the dev server keeps reload', () => expect(roles(true)).toContain('reload'))
 })

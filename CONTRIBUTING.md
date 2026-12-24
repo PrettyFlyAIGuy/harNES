@@ -1,5 +1,23 @@
 # Contributing to harNES
 
+Thanks for wanting to help. A small fix is as welcome as a big one, and you don't have to know the whole code to send it. If you're not sure where to start, open an issue and ask.
+
+## What fits harNES
+
+PrettyFlyAIGuy has the final say on what goes into harNES. Sometimes the answer will be no because an idea doesn't fit, however well it's made. You can still build it in a fork and share that. The GPL allows it, as long as the fork has its own name, logo, characters and art (see [LICENSE-ART](LICENSE-ART)).
+
+Send bug fixes, themes, typos and corrections to the manual whenever you like. For a new feature, another agent, anything new on the board or a changed look, open an issue first and wait for a yes.
+
+Corrections to the manual go in `docs/booklet/README.md`, and we redraw the pictured pages ourselves. They come in under the manual's own terms ([LICENSE-ART](LICENSE-ART)), and we may use them in it.
+
+This is where harNES is headed:
+
+- **Real agents in real terminals.** harNES runs the Claude Code or Codex you installed, with the permissions you gave it. It doesn't answer their prompts for you.
+- **Your data stays on your Mac.** harNES counts and saves things about your party, and all of it stays local. There is no account, and nothing is sent to us. Your agents still talk to Anthropic or OpenAI the way they always do.
+- **The board says only what it knows.** If harNES can't tell what happened, it says so, and it marks a guess with MAYBE.
+- **Party cards stay simple.** You should see who needs you at a glance, so we add something to a card only when it helps with that.
+- **The 8-bit look stays**, and so do the characters. You can change the colors with a theme.
+
 ## Setup
 
 A Mac with Apple silicon, Node 22 (`nvm install` reads the version from `.nvmrc`)

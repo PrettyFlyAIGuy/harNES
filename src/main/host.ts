@@ -7,6 +7,7 @@
  * but never `main/index`.
  */
 
+import type { DecidedBy } from './deciding'
 import type { MercList, MercWork } from '@core/subagents'
 import type { PaneGroup } from '@core/groups'
 import type { NeedsReason, SessionStatus } from '@shared/types'
@@ -72,6 +73,12 @@ export interface HostEvents {
     cwd?: string
     /** The owner closed it, or it went by itself. What an owner's close stops does not ask for them. */
     by?: 'owner' | 'itself'
+    /** The moment of an owner's close (main/closedPanes): every row of it is detached then. Absent: now. */
+    at?: number
+    /** The processes the eject signalled. Absent or null: not known. */
+    stopped?: readonly number[] | null
+    /** A feature says so when the eject did stop a row of its list (core/closedPanes ClosedPane.list). */
+    over?: (kind: string, id: string) => void
     /** Its agent had died on its own by then (Pane.diedAt): what ran in it went with that, not with this close. */
     died?: number
   }
@@ -243,6 +250,8 @@ export interface FeatureHandle {
    * HISTORY, and counts say RECORDED). Absent: never reading.
    */
   reading?(paneId: string): boolean
+  /** The files that say whether the agent of this ended work (its id) was told: how far they are read. Null: read, or none. */
+  deciding?(id: string): DecidedBy | null
   ipc?(ipc: IpcRouter): void
   /**
    * THE OWNER'S MARKS BEFORE THE BOARD SETTLES. Until a restore

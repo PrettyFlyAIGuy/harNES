@@ -2,6 +2,7 @@
  * The context-isolated bridge. Nothing but the named channels crosses it.
  */
 
+import type { ReopenResult } from '@core/closedPanes'
 import type { CastResult } from '@core/cast'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { CH } from '@shared/ipc'
@@ -36,9 +37,10 @@ const api: HarnesApi = {
   setPartyOrder: (ids) => ipcRenderer.invoke(CH.setPartyOrder, ids) as Promise<void>,
   toggleRailPin: (id) => ipcRenderer.invoke(CH.toggleRailPin, id) as Promise<void>,
   setLabel: (id, label) => ipcRenderer.invoke(CH.setLabel, id, label) as Promise<void>,
+  reopenPane: (label, at) => ipcRenderer.invoke(CH.reopenPane, label, at) as Promise<ReopenResult>,
   putLater: (ids) => ipcRenderer.invoke(CH.putLater, ids) as Promise<void>,
   bringBack: (ids, opened) => ipcRenderer.invoke(CH.bringBack, ids, opened) as Promise<void>,
-  togglePin: (id) => ipcRenderer.invoke(CH.togglePin, id) as Promise<void>,
+  togglePin: (id) => ipcRenderer.invoke(CH.togglePin, id) as Promise<boolean>,
   markSeen: (id) => ipcRenderer.send(CH.markSeen, id),
   outputReady: () => ipcRenderer.send(CH.outputReady),
   outputAck: (id, bytes) => ipcRenderer.send(CH.outputAck, id, bytes),
@@ -85,6 +87,7 @@ const api: HarnesApi = {
   refreshModels: () => ipcRenderer.invoke(CH.refreshModels) as Promise<void>,
   checkStart: (agentId: string, line: string) => ipcRenderer.invoke(CH.checkStart, agentId, line) as Promise<StartCheck>,
   tryStart: (ids: string[]) => ipcRenderer.invoke(CH.tryStart, ids) as Promise<void>,
+  dismissCutOff: () => ipcRenderer.invoke(CH.dismissCutOff) as Promise<void>,
   dismissStartFailure: (agentId: string) => ipcRenderer.invoke(CH.dismissStartFailure, agentId) as Promise<void>,
 
   onOutput: (cb) => {

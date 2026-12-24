@@ -17,22 +17,24 @@ import { attachSays } from '@core/attach'
 import { composerState } from '@core/composer'
 import { watchDrops, type DropBoard } from './drop'
 import { DropNotes, useDropNotes } from './components/DropNote'
-import { cycleActive, moveInOrder, railOrder, takesPlaceOf } from '@core/stage'
+import { STAGE_FULL, cycleActive, isHeld, moveInOrder, railOrder, takesPlaceOf } from '@core/stage'
 import { DEFAULT_SETTINGS, MIN_TERM_SIZE, MAX_TERM_SIZE } from '@core/settings'
 import { DEFAULT_SPELLS, equippedSpells } from '@core/spells'
 import { StageArea } from './components/StageArea'
-import { QuestRail, focusKey, orphanLists, leftWaits, paneMercLists, questSessions, whoOf, type QuestFocus } from './components/QuestRail'
+import { QuestRail, focusKey, endedPicks, orphanLists, leftWaits, paneMercLists, questSessions, whoOf, type QuestFocus } from './components/QuestRail'
 import { WorldMap } from './components/WorldMap'
 import { ProcUnreadNotice } from './components/ProcUnreadNotice'
 import { QuestSaveNotice } from './components/QuestSaveNotice'
 import { LoginSettingsNotice } from './components/LoginSettingsNotice'
 import { StartFailNotice } from './components/StartFailNotice'
+import { CutOffNotice } from './components/CutOffNotice'
 import { SettingsMenu } from './components/SettingsMenu'
 import { RosterMenu } from './components/RosterMenu'
 import { SpellBook } from './components/SpellBook'
 import { LevelSelect, CartridgeLoad, type ProjectOption } from './components/LevelSelect'
 import { RENDERER_FEATURES } from '../features/renderer'
 import { useFeatures } from './feature'
+import { WaitingWords } from './components/WaitingWords'
 import { Part, StoppedNotes, onPartReloaded } from './components/Part'
 import { Breaker } from './breaker'
 import { hearPanes } from './paneOutput'
@@ -54,7 +56,8 @@ import { paneSheet } from '@core/paneSheet'
 import { NEXT_KEY, needsYouList, nextNeedsYou, type NeedsEntry } from '@core/partyList'
 import { LoadChoices } from '@core/projects'
 import { sortLater } from '@core/later'
-import { ORPHAN_DETACHED, ORPHAN_UNKNOWN, type QuestPick } from '@core/quests'
+import { ORPHAN_DETACHED, ORPHAN_UNKNOWN, OWN_CAMP, type QuestPick } from '@core/quests'
+import { NO_CLOSES, REOPEN_SAYS, closedGroups, closedLine, closedName, isClosedId, withCloses } from '@core/closedPanes'
 import { hudWithTally } from '@core/hud'
 import { EJECT_ARM_MS, EJECT_GUARD_MS, busyReason, ejectLabel, ejectPress, ejectStops, type EjectArm } from '@core/eject'
 import type { AppSnapshot } from '@shared/ipc'
@@ -354,6 +357,11 @@ export function App() {
     if (r.ok && pane) takeFocus(pane, () => stageTerminals.focus(pane))
   }
   const closeNote = () => setCastNote(null)
+  /** SPLIT. What it did stands in the pane's title (Stage held); what it could not do is said here. */
+  const hold = async (id: string) => {
+    setCastNote(null)
+    if ((await window.harnes.togglePin(id)) === false) setCastNote({ n: Date.now(), pane: id, spellId: '', ask: false, say: STAGE_FULL })
+  }
   /** The book asks first when something written in it would be lost (SpellBook leaveRef). */
   const leaveBook = useRef<((go: () => void) => void) | null>(null)
   const closeBook = (then?: () => void) => {
@@ -377,6 +385,7 @@ export function App() {
   const spellBar = snap.settings.showSpellBar && !activeIsShell ? (
 
     <div className="spellbar">
+      <WaitingWords />
       {/* Slots reorder by dragging, through the same core function the
           party rail uses - a reorder that could lose a slot is the same
           bug in both places, so it is fixed in one. */}
@@ -439,7 +448,7 @@ export function App() {
       </button>
     </div>
         
-  ) : undefined
+  ) : activeIsShell ? undefined : <WaitingWords alone />
 
   /**
    * THE TERMINAL'S ZOOM, drawn on the terminal's own title bar.
@@ -532,6 +541,7 @@ export function App() {
   // The party rail's view (VIEW ▾): the order ⌘[ ⌘] walk while sorted, and whether ⌘↑ ⌘↓ may move a card.
   const railViewRef = useRef<RailViewBridge | null>(null)
   const partyPending = useRef<PartyTarget | null>(null)
+  const [partyNarrowed, setPartyNarrowed] = useState(false)
   const openParty = (target: PartyTarget) => {
     if (railViewRef.current) railViewRef.current.open(target)
     else {
@@ -917,6 +927,9 @@ export function App() {
       const s = snapRef.current.sessions.find((x) => x.id === id)
       return !s || boxInSight(screenText(id)) || atQuestion(screenText(id)) || composerState(s.agentId, screenText(id)) !== 'none'
     },
+    kind: (id) => (snapRef.current.sessions.some((x) => x.id === id) ? 'agent' : snapRef.current.terminals.some((x) => x.id === id) ? 'shell' : null),
+    stopped: (id) => !!snapRef.current.sessions.find((x) => x.id === id)?.notStarted,
+    blank: (id) => !/\S/.test(screenText(id) ?? ''),
     // A terminal with an agent running in it is one of the sessions while it does.
     agent: (id) => snapRef.current.sessions.some((x) => x.id === id),
   }), [])
@@ -993,7 +1006,7 @@ export function App() {
           case 'terminal-here': void onOpenTerminal(true); break
           case 'favorite': if (active) void window.harnes.toggleRailPin(active); break
           // SPLIT: keep this pane on the stage when something else takes focus.
-          case 'split': if (active) void window.harnes.togglePin(active); break
+          case 'split': if (active) void hold(active); break
           // Zoom the terminal only: the chrome is a fixed pixel design.
           case 'zoom-in': zoom(snap.settings.terminalFontSize + 1); break
           case 'zoom-out': zoom(snap.settings.terminalFontSize - 1); break
@@ -1069,6 +1082,7 @@ export function App() {
   // THE COUNTS AT ONE INSTANT. A count can change with time alone (a need over
   // a day old is filed, core/questView), so they are worked out for a given `now`.
   const later = snap.later ?? NO_LATER
+  const closes = snap.closedPanes ?? NO_CLOSES
   const countAt = (now: number) => {
     const tallies = new Map<string, MercTally>()
     const tallyOf = (id: string): MercTally => {
@@ -1094,12 +1108,16 @@ export function App() {
       return { count, since: s ? attentionSince(listsOf(s), now) : null }
     }, (id) => Object.hasOwn(later.back, id))
     // And the quests no pane owns, as one entry: the log draws them, so YOUR TURN says them (core/questView yourTurn).
-    const boxes = [ORPHAN_DETACHED, ORPHAN_UNKNOWN].map((id) => {
-      const lists = orphanLists((snap.orphans ?? []).find((o) => o.id === id)?.mercs ?? [], features.questOrphanCamps(id), asks)
-      return { id, count: needsYouCount(lists, now) + features.questAttentionCount(id), since: needsYouSince(lists, now) }
-    }).filter((b) => b.count > 0)
-    const waits = boxes.flatMap((b) => (b.since === null ? [] : [b.since]))
-    const everything = yourTurn(needs, { count: boxes.reduce((n, b) => n + b.count, 0), since: waits.length ? Math.min(...waits) : null })
+    const listsAt = (id: string) => orphanLists((snap.orphans ?? []).find((o) => o.id === id)?.mercs ?? [], features.questOrphanCamps(id), asks)
+    const unknown = listsAt(ORPHAN_UNKNOWN)
+    // What each closed pane left, by its own name (core/closedPanes): in NEEDS YOU when it does, else at the party's foot while it runs.
+    const left = features.questGone().map((g) => g.label)
+    const gone = closedGroups(withCloses(listsAt(ORPHAN_DETACHED), closes, OWN_CAMP), closes.panes, left).map((g) => ({
+      pane: { id: g.id, slot: null, title: g.name, when: closedLine(g.closedAt, now), about: g.about, look: g.look },
+      count: needsYouCount(g.lists, now) + left.filter((l) => l === g.label).length, since: needsYouSince(g.lists, now), atWork: questView(g.lists, now).atWork.length, reading: questView(g.lists, now).reading.length, ended: () => endedPicks(g.lists, features.questOrphanCamps(ORPHAN_DETACHED), Date.now()),
+    }))
+    const everything = yourTurn(needs, { count: needsYouCount(unknown, now), since: needsYouSince(unknown, now) }, gone)
+    const runOn = gone.filter((g) => g.count === 0 && g.atWork + g.reading > 0)
     // LATER (core/later): what the owner put away is in none of this, and last night's leads.
     const turn = sortLater(everything, later)
     const closed = everything.find((e) => e.pane.id === NOBODYS && later.away.includes(NOBODYS)) as NeedsEntry<ClosedPanes> | undefined
@@ -1111,12 +1129,14 @@ export function App() {
       // Rows no pane owns (DETACHED, OWNER UNKNOWN) have clocks and a day to run out too.
       || (snap.orphans ?? []).some((o) => o.mercs.length > 0) || [ORPHAN_DETACHED, ORPHAN_UNKNOWN].some((id) => features.questOrphanCamps(id).some((c) => c.mercs.length > 0))
     // What the counts come to, as one string: the only thing a passing second can change here.
-    const look = JSON.stringify([questPanes.map((s) => tallyOf(s.id)), turn.map((e) => [e.pane.id, e.why, e.helpers, e.since]), closed?.helpers ?? 0, ticking])
-    return { tallyOf, turn, closed, ticking, look }
+    const look = JSON.stringify([questPanes.map((s) => tallyOf(s.id)), turn.map((e) => [e.pane.id, e.why, e.helpers, e.since]), closed?.helpers ?? 0, ticking, gone])
+    return { tallyOf, turn, closed, gone, runOn, ticking, look }
   }
   const countedAt = Date.now()
-  const { tallyOf, turn, closed, ticking, look } = countAt(countedAt)
+  const { tallyOf, turn, closed, gone, runOn, ticking, look } = countAt(countedAt)
   const hud = hudWithTally(snap.hud, snap.sessions, tallyOf)
+  /** Cut off too many together for a card each in NEEDS YOU: one line over the party says it, and YOUR TURN with it (core/cutOff). */
+  const cutOff = snap.sessions.filter((s) => s.cutOff?.news === 'line' && !later.away.includes(s.id)).length
   // NO REDRAW EACH SECOND. The party list and the top bar print no running
   // time, so the board is recounted each second and drawn again only when a
   // count changed; the quest log's timers have their own clock.
@@ -1133,26 +1153,42 @@ export function App() {
   }, [ticking])
   const turnRef = useRef(turn)
   turnRef.current = turn
-  /** NEXT is on the entry no pane has: the pane on stage cannot say so. */
-  const atNobodys = useRef<string | null>(null)
-  /** The quest log on the rows no pane owns: NEXT when it reaches them, and the party's CLOSED PANES card. */
-  const openNobodys = () => {
-    atNobodys.current = snapRef.current.stage.active ?? ''
+  /** The box of the quest log somebody is on (a closed pane's, or UNKNOWN PANE), and the pane on stage then: that pane cannot say so. */
+  const atNobodys = useRef<{ stage: string; box: string } | null>(null)
+  /** The quest log on the rows no pane on the board owns: NEXT when it reaches them, and their card in the party. */
+  const openNobodys = (box: string) => {
+    atNobodys.current = { stage: snapRef.current.stage.active ?? '', box }
     if (!snapRef.current.settings.showQuestRail) void window.harnes.setSetting('showQuestRail', true)
-    setQuestFocus({ sessionId: ORPHAN_DETACHED, key: null, n: Date.now() })
+    setQuestFocus({ sessionId: box, key: null, n: Date.now() })
   }
+  // Any pane chosen since is where you are: the log is its again, also when that is the pane they were opened from.
+  useEffect(() => {
+    if (atNobodys.current !== null && atNobodys.current.stage !== (snap.stage.active ?? '')) atNobodys.current = null
+  }, [snap.stage.active])
+  const leaveNobodys = () => {
+    if (atNobodys.current === null) return
+    atNobodys.current = null
+    redraw((n) => n + 1)
+  }
+  const closedOpen = atNobodys.current !== null && atNobodys.current.stage === (snap.stage.active ?? '') ? atNobodys.current.box : null
+  const [reopenSaid, setReopenSaid] = useState<{ label: string; at: number; text: string } | null>(null)
+  const onReopen = (label: string, at: number) => void openPane(closedName(label), async () => {
+    const r = await window.harnes.reopenPane(label, at)
+    setReopenSaid('why' in r ? { label, at, text: REOPEN_SAYS[r.why] } : null)
+    return 'id' in r ? r.id : null
+  })
   const nextRef = useRef(() => {})
   /** Where the next press goes. YOUR TURN names it, so what it says is where it goes. */
   const nextId = (): string | null => {
     const active = snapRef.current.stage.active
-    // Still on the DETACHED rows if the stage has not moved since they were opened: the next press goes on from there.
-    const from = atNobodys.current !== null && atNobodys.current === (active ?? '') ? NOBODYS : active
+    // Still on that box if the stage has not moved since it was opened: the next press goes on from there.
+    const from = atNobodys.current !== null && atNobodys.current.stage === (active ?? '') ? atNobodys.current.box : active
     return nextNeedsYou(turnRef.current.map((e) => e.pane.id), from, active)
   }
   nextRef.current = () => {
     const id = nextId()
     atNobodys.current = null
-    if (id === NOBODYS) openNobodys()
+    if (id === NOBODYS || isClosedId(id)) openNobodys(id!)
     else if (id) switchTo(id)
   }
 
@@ -1168,9 +1204,11 @@ export function App() {
         hud={hud}
         terminals={snap.terminals}
         onParty={openParty}
+        partyWhole={snap.settings.showPartyRail && !partyNarrowed}
         systemId={snap.systemId}
         sessions={snap.sessions}
         needs={turn}
+        cutOff={cutOff}
         next={nextId()}
         onNext={() => nextRef.current()}
         startedAt={snap.startedAt}
@@ -1209,7 +1247,7 @@ export function App() {
           // reachable only while it happened to hold the stage.
           terminals={snap.terminals}
           activeId={snap.stage.active}
-          onSelect={switchTo}
+          onSelect={(id) => { leaveNobodys(); switchTo(id) }}
           onStageAlready={(id) => takeFocus(id, () => stageTerminals.focus(id))}
           onReorder={(ids) => void window.harnes.setPartyOrder(ids)}
           onRailPin={(id) => void window.harnes.toggleRailPin(id)}
@@ -1232,6 +1270,7 @@ export function App() {
           cardNote={features.cardNote}
           searchTerm={features.searchTerm}
           sections={features.railSections}
+          fixed={cutOff > 0 ? <CutOffNotice n={cutOff} onDismiss={() => void window.harnes.dismissCutOff()} /> : null}
           banner={
             <>
               <QuestSaveNotice saving={snap.questSaving} />
@@ -1248,13 +1287,16 @@ export function App() {
           selection={features.railSelection}
           dropStrip={features.railDropStrip}
           featureStamp={JSON.stringify(snap.features)}
+          onNarrowed={setPartyNarrowed}
           findRef={findRef}
           viewRef={railViewRef}
           needs={turn}
           onClosedPanes={openNobodys}
-          closedOpen={atNobodys.current !== null && atNobodys.current === (snap.stage.active ?? '')}
+          closedOpen={closedOpen}
           away={later.away}
           closedAway={closed ?? null}
+          runOn={runOn}
+          onDismissClosed={(id) => hiddenQuests.hide([ORPHAN_DETACHED], gone.find((g) => g.pane.id === id)?.ended() ?? [])}
           onLater={(ids) => void window.harnes.putLater(ids)}
           onBack={(ids, opened) => void window.harnes.bringBack(ids, opened)}
           onNext={() => nextRef.current()}
@@ -1309,9 +1351,15 @@ export function App() {
           at={countedAt}
           sessions={questPanes}
           asks={asks}
+          unreadable={snap.questsUnreadable}
           hidden={hiddenQuests.count}
           onUndo={() => hiddenQuests.undo()}
           activeId={snap.stage.active}
+          closedOpen={closedOpen}
+          closes={closes}
+          gone={features.questGone()}
+          onReopen={onReopen}
+          reopenSaid={reopenSaid}
           onOpenReport={onOpenReport}
           onRevealReport={onRevealReport}
           focus={questFocus}
@@ -1486,6 +1534,9 @@ export function App() {
         // A TAB STOP, so the arrow keys can scroll a row that overflows.
         tabIndex={0}
         aria-label="Shortcuts"
+        // A MOUSE PRESS HERE LEAVES THE KEYBOARD WHERE IT WAS, in the pane: after SPLIT
+        // or FAVORITE the next words went to the button. TAB reaches them as before.
+        onMouseDown={(e) => e.preventDefault()}
         // A mouse wheel scrolls the row sideways when the hints overflow it.
         onWheel={(e) => {
           const el = e.currentTarget
@@ -1519,10 +1570,11 @@ export function App() {
         </span>
         <button
           type="button"
-          className="hint act"
-          title="Keep this pane open in the terminal when something else takes focus"
+          className={`hint act${isHeld(snap.stage) ? ' on' : ''}`}
+          aria-pressed={isHeld(snap.stage)}
+          title={isHeld(snap.stage) ? 'This pane is held open. Press again to let it go.' : 'Hold this pane open, so the next card you click opens beside it'}
           onClick={() => {
-            if (snap.stage.active) void window.harnes.togglePin(snap.stage.active)
+            if (snap.stage.active) void hold(snap.stage.active)
           }}
         >
           <span className="hk"><CmdKey />\</span><span className="hl">SPLIT</span>

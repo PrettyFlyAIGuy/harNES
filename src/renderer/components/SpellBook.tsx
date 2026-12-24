@@ -5,7 +5,7 @@
  * it, two to a row across the whole window, and the built-in eight fit without
  * scrolling.
  *
- * A CLICK SELECTS, AND NOTHING ELSE (the owner, 2026-12-21). What can be done
+ * A CLICK SELECTS, AND NOTHING ELSE. What can be done
  * with the selected spell is in the footer: CAST, lit, because using a prompt is
  * what most visits are for, then EDIT and its place on the bar. ENTER casts. One
  * that sends by itself says SENDS on its card, on the bar and beside CAST.
